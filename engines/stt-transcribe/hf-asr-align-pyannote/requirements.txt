@@ -1,2 +1,2 @@
-pyannote.audio>=4.0.7
+pyannote.audio>=4.1.1
 soundfile
