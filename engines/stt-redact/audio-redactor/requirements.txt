@@ -1,2 +1,2 @@
-pydantic>=2.14.2
+pydantic>=2.14.4
 structlog>=26.1.0
