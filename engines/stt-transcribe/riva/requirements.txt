@@ -1,6 +1,6 @@
 # Unified Riva Engine Dependencies (batch + realtime)
 
 # NVIDIA Riva client for gRPC communication with NIM sidecar
-nvidia-riva-client>=2.27.0
-grpcio>=1.85.1
+nvidia-riva-client>=2.28.0
+grpcio>=1.85.4
 protobuf>=4.25.0,<7.0.0
