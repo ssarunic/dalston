@@ -1271,12 +1271,18 @@ ssm_get_strict() {{
   return 1
 }}
 
-# Remove Tailscale nodes left by earlier instances under this name: the
-# exact name (fixed-name hosts, and GPU workers from before per-instance
-# names) or the name plus an instance ID. A node is removed only when the
-# API reports connectedToControl=false and it was last seen more than 15
-# minutes ago, so a live or briefly disconnected node is never deleted.
-# Fails loudly, never fatally: an expired API key must not stop the join.
+# Remove disconnected Tailscale nodes that would take this host's name.
+# Only nodes the API reports as connectedToControl=false are removed, so a
+# live node is never deleted.
+# - A node with this host's own name is a previous registration of this
+#   host (fixed-name hosts: the instance it replaces). It goes at once, so
+#   a quick control-plane relaunch still claims its canonical name.
+# - GPU workers also remove nodes under the pre-per-instance shape name,
+#   but only when last seen more than 15 minutes ago: that name was shared
+#   by replicas, and one may only be briefly disconnected.
+# Other workers' per-instance nodes are never touched; a stopped worker
+# keeps its registration. Fails loudly, never fatally: an expired API key
+# must not stop the join.
 cleanup_stale_nodes() {{
   local devices code stale node_id name
   devices=$(mktemp)
@@ -1289,23 +1295,26 @@ cleanup_stale_nodes() {{
     rm -f "$devices"
     return 0
   fi
-  if ! stale=$(TS_BASE="$TS_BASE" python3 -c "
+  if ! stale=$(TS_BASE="$TS_BASE" TS_HOSTNAME="$TS_HOSTNAME" python3 -c "
 import json, os, sys
 from datetime import datetime, timedelta, timezone
 base = os.environ['TS_BASE']
+own = os.environ['TS_HOSTNAME']
 cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
 for d in json.load(open(sys.argv[1])).get('devices', []):
     name = d.get('hostname', '')
-    if not (name == base or name.startswith(base + '-i-')):
+    if name not in (own, base):
         continue
     if d.get('connectedToControl') is not False:
         continue
-    try:
-        seen = datetime.fromisoformat(d['lastSeen'].replace('Z', '+00:00'))
-    except (KeyError, AttributeError, ValueError):
-        continue
-    if seen < cutoff:
-        print(d['nodeId'], name)
+    if name != own:
+        try:
+            seen = datetime.fromisoformat(d['lastSeen'].replace('Z', '+00:00'))
+        except (KeyError, AttributeError, ValueError):
+            continue
+        if seen >= cutoff:
+            continue
+    print(d['nodeId'], name)
 " "$devices"); then
     echo "WARNING: could not parse the Tailscale device list; stale-node cleanup skipped." >&2
     rm -f "$devices"

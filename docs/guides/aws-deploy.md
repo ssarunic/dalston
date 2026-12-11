@@ -39,8 +39,8 @@ The examples below assume `dalston-aws` resolves to that command.
    `dalston-control-plane`, which GPU workers use to reach it.
 
    `/dalston/tailscale-api-key` is optional. When present, bootstrap removes
-   nodes left under the same name before joining: only nodes the API reports
-   as disconnected and last seen more than 15 minutes ago. It logs a warning
+   disconnected nodes that would take the host's name before joining; it
+   never removes a node the API reports as connected. It logs a warning
    if the API rejects the token. Tailscale API access tokens expire, so a
    cleanup warning usually means a new token is due. Join output is in
    `/var/log/user-data.log` on first boot and in
@@ -64,7 +64,8 @@ The examples below assume `dalston-aws` resolves to that command.
    needed. With a restricted policy, grant `tag:dalston-gpu` access to the
    control plane on TCP 6379 (Redis), 4317 (OTLP) and 3100 (Loki), the
    control plane access to `tag:dalston-gpu` on 9000 (realtime) and
-   9100-9101 (metrics), and your admin device access on 22. Without these,
+   on 9100 upward for metrics (one port per engine on the worker: 9100,
+   9101, ...), and your admin device access on 22. Without these,
    workers join the tailnet but cannot pick up work.
 
    Then create an OAuth client with the **Auth Keys (write)** scope and the

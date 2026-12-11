@@ -324,50 +324,45 @@ class TestJoinScript:
         assert "No Tailscale auth key in SSM" in proc.stdout
         assert not any(c.startswith("tailscale up") for c in calls)
 
-    def test_cleanup_never_deletes_live_or_recent_nodes(self, run_join) -> None:
+    def test_gpu_cleanup_removes_only_stale_names_it_would_take(self, run_join) -> None:
         """Fixture uses the real devices API shape: `connectedToControl` and
         `lastSeen` (omitted while connected). There is no `online` field."""
+        own = f"dalston-gpu-nemo-{INSTANCE_ID}"
+        gone = {"connectedToControl": False, "lastSeen": LONG_AGO}
         devices = [
-            # Stale leftovers of this shape: old fixed name and per-instance.
+            # Stale: pre-per-instance shape name, and this instance's own
+            # earlier registration (even if it disconnected a moment ago).
+            {"nodeId": "n-old", "hostname": "dalston-gpu-nemo", **gone},
             {
-                "nodeId": "n-old",
-                "hostname": "dalston-gpu-nemo",
+                "nodeId": "n-self",
+                "hostname": own,
                 "connectedToControl": False,
-                "lastSeen": LONG_AGO,
+                "lastSeen": "2999-01-01T00:00:00Z",
             },
-            {
-                "nodeId": "n-inst",
-                "hostname": "dalston-gpu-nemo-i-0aaaaaaaaaaaaaaaa",
-                "connectedToControl": False,
-                "lastSeen": LONG_AGO,
-            },
-            # Live replicas, old-style and per-instance: keep.
+            # Live replica under the old shape name: keep.
             {
                 "nodeId": "n-live-old",
                 "hostname": "dalston-gpu-nemo",
                 "connectedToControl": True,
             },
-            {
-                "nodeId": "n-live",
-                "hostname": "dalston-gpu-nemo-i-0bbbbbbbbbbbbbbbb",
-                "connectedToControl": True,
-            },
-            # Disconnected a moment ago (network blip): keep.
+            # Old shape name, disconnected a moment ago (blip): keep.
             {
                 "nodeId": "n-blip",
-                "hostname": "dalston-gpu-nemo-i-0cccccccccccccccc",
+                "hostname": "dalston-gpu-nemo",
                 "connectedToControl": False,
                 "lastSeen": "2999-01-01T00:00:00Z",
             },
             # Liveness unknown (field missing): keep.
             {"nodeId": "n-unknown", "hostname": "dalston-gpu-nemo"},
-            # Another shape sharing the prefix: keep.
+            # Another worker of this shape, stopped long ago: keep. It may
+            # be a shared-key worker that resumes its session on start.
             {
-                "nodeId": "n-other",
-                "hostname": "dalston-gpu-nemo-pyannote",
-                "connectedToControl": False,
-                "lastSeen": LONG_AGO,
+                "nodeId": "n-sibling",
+                "hostname": "dalston-gpu-nemo-i-0aaaaaaaaaaaaaaaa",
+                **gone,
             },
+            # Another shape sharing the prefix: keep.
+            {"nodeId": "n-other", "hostname": "dalston-gpu-nemo-pyannote", **gone},
         ]
         proc, calls = run_join(
             base="dalston-gpu-nemo",
@@ -377,7 +372,35 @@ class TestJoinScript:
         )
         assert proc.returncode == 0, proc.stderr
         deleted = {c.rsplit("/", 1)[1] for c in calls if "-X DELETE" in c}
-        assert deleted == {"n-old", "n-inst"}
+        assert deleted == {"n-old", "n-self"}
+
+    def test_fixed_name_host_reclaims_its_name_from_a_just_stopped_node(
+        self, run_join
+    ) -> None:
+        """A control plane relaunched minutes after termination must still
+        become `dalston-control-plane`, not `-1`: workers dial that name."""
+        devices = [
+            {
+                "nodeId": "n-prev",
+                "hostname": "dalston-control-plane",
+                "connectedToControl": False,
+                "lastSeen": "2999-01-01T00:00:00Z",
+            },
+            {
+                "nodeId": "n-live",
+                "hostname": "dalston-control-plane",
+                "connectedToControl": True,
+            },
+        ]
+        proc, calls = run_join(
+            gpu_worker=False,
+            base="dalston-control-plane",
+            api_key="tskey-api-x",
+            devices=devices,
+        )
+        assert proc.returncode == 0, proc.stderr
+        deleted = {c.rsplit("/", 1)[1] for c in calls if "-X DELETE" in c}
+        assert deleted == {"n-prev"}
 
     def test_rejected_api_key_warns_but_still_joins(self, run_join) -> None:
         proc, calls = run_join(
