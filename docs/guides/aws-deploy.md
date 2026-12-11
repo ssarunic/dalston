@@ -35,12 +35,48 @@ The examples below assume `dalston-aws` resolves to that command.
      --value tskey-auth-...
    ```
 
-   `/dalston/tailscale-api-key` is optional. When present, bootstrap can remove
-   an offline node with the same hostname before joining.
+   The control plane joins with this key under the fixed name
+   `dalston-control-plane`, which GPU workers use to reach it.
 
-5. For tailnet HTTPS, enable HTTPS certificates in the Tailscale DNS settings.
+   `/dalston/tailscale-api-key` is optional. When present, bootstrap removes
+   offline nodes left under the same name before joining, and logs a warning
+   if the API rejects the token. Tailscale API access tokens expire, so a
+   cleanup warning in `/var/log/user-data.log` usually means a new token is
+   due.
 
-6. Export `HF_TOKEN` before `launch` when a selected worker includes
+5. Store the GPU worker credential. GPU workers join as **ephemeral** nodes
+   tagged `tag:dalston-gpu`, each named `dalston-gpu-<engines>-<instance id>`,
+   and log out when the instance shuts down, so dead workers disappear from
+   the tailnet instead of piling up offline. The per-instance name means a
+   new worker never collides with one that is still shutting down.
+
+   In the Tailscale admin console, add the tag owner to the policy file:
+
+   ```json
+   "tagOwners": { "tag:dalston-gpu": ["autogroup:admin"] }
+   ```
+
+   Then create an OAuth client with the **Auth Keys (write)** scope and the
+   `tag:dalston-gpu` tag, and store its secret in every region that runs GPU
+   workers:
+
+   ```bash
+   aws ssm put-parameter \
+     --name /dalston/gpu/tailscale-auth-key \
+     --type SecureString \
+     --overwrite \
+     --value tskey-client-...
+   ```
+
+   An OAuth client secret does not expire, unlike auth keys (at most 90
+   days). A `tskey-auth-...` key also works if you create it reusable,
+   ephemeral, pre-approved and tagged `tag:dalston-gpu`. Without this
+   parameter, workers fall back to the shared key above and stay in the
+   tailnet after they are gone; bootstrap logs a warning when that happens.
+
+6. For tailnet HTTPS, enable HTTPS certificates in the Tailscale DNS settings.
+
+7. Export `HF_TOKEN` before `launch` when a selected worker includes
    `pyannote`.
 
 Do not `source .env.example` before running this tool: its MinIO credentials
@@ -180,7 +216,12 @@ dalston-aws patch
 ```
 
 Multiple GPU workers with the same engine label are distinguished by their
-resolved Tailscale hostnames. Use `--name` to choose one.
+Tailscale hostnames, which end in the EC2 instance ID. Use `--name` to
+choose one.
+
+A GPU worker gets a new tailnet IP each time it starts, because it logs out
+on shutdown. After `dalston-aws up` restarts stopped workers, run
+`dalston-aws reconcile` to refresh the Prometheus scrape targets.
 
 Lifecycle commands have different consequences:
 

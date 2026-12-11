@@ -64,6 +64,10 @@ aws ssm put-parameter \
   --value tskey-auth-...
 ```
 
+GPU workers join with a separate ephemeral, tagged credential at
+`/dalston/gpu/tailscale-auth-key`; see
+[the AWS deploy guide](aws-deploy.md) for how to create it.
+
 ## Launch
 
 ```bash

@@ -315,13 +315,15 @@ class GpuWorker:
     """State for a single GPU worker instance.
 
     `name` is the engine-derived label and may repeat across replicas. The
-    canonical identifier for SSH/Prometheus/terminate lookups is `hostname`
-    (the actual Tailscale node name, with `-1`/`-2` suffix for replicas).
-    Empty hostname means "unresolved" — run `dalston-aws reconcile`.
+    canonical identifier for SSH/Prometheus/terminate lookups is `hostname`,
+    the Tailscale node name: `dalston-gpu-<label>-<instance id>` (see
+    `gpu_ts_hostname`). Workers launched before per-instance names carry
+    `dalston-gpu-<label>` with a `-1`/`-2` suffix for replicas. Empty
+    hostname means "unresolved" — run `dalston-aws reconcile`.
     """
 
     name: str = ""  # e.g., "onnx", "pyannote"
-    hostname: str = ""  # e.g., "dalston-gpu-pyannote" or "...-pyannote-1"
+    hostname: str = ""  # e.g., "dalston-gpu-pyannote-i-0123456789abcdef0"
     instance_id: str = ""
     instance_type: str = ""
     spot: bool = True
@@ -376,7 +378,7 @@ def load_state() -> DeploymentState | None:
     # field at all. Backfill from the legacy convention so callers can read
     # `w["hostname"]` unconditionally. Must use `"hostname" not in w` rather
     # than `not w.get("hostname")` — an empty string is the deliberate
-    # "unresolved" sentinel set by `_gpu_hostname_fallback`, and
+    # "unresolved" sentinel left by launches before per-instance names, and
     # overwriting it would silently break the `cmd_reconcile` recovery path.
     for w in state.gpu_workers or []:
         if "hostname" not in w:
@@ -1062,12 +1064,107 @@ docker plugin install grafana/loki-docker-driver:latest --alias loki --grant-all
 """
 
 
-def _tailscale_cloud_init_block(hostname: str) -> str:
+# Tailscale identity for GPU workers. Workers are disposable, so each one
+# joins as an ephemeral, tagged node named after its EC2 instance ID: the
+# name can never collide with a worker that is still shutting down, and the
+# node is deleted when the instance goes away instead of piling up offline.
+GPU_TS_TAG = "tag:dalston-gpu"
+SSM_GPU_TS_AUTH_KEY = "/dalston/gpu/tailscale-auth-key"
+SSM_TS_AUTH_KEY = "/dalston/tailscale-auth-key"
+SSM_TS_API_KEY = "/dalston/tailscale-api-key"
+_DNS_LABEL_MAX = 63
+# "-" + "i-" + 17 hex digits: the longest current EC2 instance ID suffix.
+_INSTANCE_ID_SUFFIX_LEN = 1 + 19
+
+
+def gpu_ts_hostname_base(worker_name: str) -> str:
+    """Return the shape-derived prefix of a GPU worker's Tailscale hostname.
+
+    Shortened when needed so that the prefix plus the instance-ID suffix
+    still fits in one DNS label.
+    """
+    base = f"dalston-gpu-{worker_name}"
+    return base[: _DNS_LABEL_MAX - _INSTANCE_ID_SUFFIX_LEN].rstrip("-")
+
+
+def gpu_ts_hostname(worker_name: str, instance_id: str) -> str:
+    """Return the Tailscale hostname a GPU worker registers with.
+
+    Mirrors the name the worker computes for itself at boot in
+    `_tailscale_cloud_init_block(..., gpu_worker=True)`, so the launcher can
+    record it without waiting for the node to appear on the tailnet.
+    """
+    return f"{gpu_ts_hostname_base(worker_name)}-{instance_id}"
+
+
+def _tailscale_cloud_init_block(hostname: str, *, gpu_worker: bool = False) -> str:
     """Return shell snippet that installs a Tailscale auto-join systemd service.
 
     The join script runs on every boot: skips if already connected, otherwise
     cleans up stale nodes and re-joins via auth key from SSM.
+
+    Control plane and single-engine boxes join as `hostname` with the shared
+    reusable key, because other machines reach them by that fixed name.
+
+    GPU workers (`gpu_worker=True`) treat `hostname` as a prefix and append
+    their EC2 instance ID. They join with the ephemeral GPU credential at
+    `/dalston/gpu/tailscale-auth-key` (a Tailscale OAuth client secret or a
+    tagged, ephemeral, pre-approved auth key) and log out when the instance
+    shuts down, which deletes an ephemeral node at once. Without the GPU
+    credential they fall back to the shared key, with a warning.
     """
+    if gpu_worker:
+        hostname_lines = f"""\
+INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+TS_BASE="{hostname}"
+TS_HOSTNAME="$TS_BASE-$INSTANCE_ID"
+"""
+        auth_lines = f"""\
+TS_UP_ARGS=()
+TS_AUTH_KEY=$(ssm_get "{SSM_GPU_TS_AUTH_KEY}")
+if [ -n "$TS_AUTH_KEY" ]; then
+  case "$TS_AUTH_KEY" in
+    tskey-client-*)
+      # OAuth client secret: mint an ephemeral, pre-approved, tagged node.
+      TS_AUTH_KEY="$TS_AUTH_KEY?ephemeral=true&preauthorized=true"
+      TS_UP_ARGS+=(--advertise-tags={GPU_TS_TAG})
+      ;;
+  esac
+  echo "Joining as an ephemeral GPU node"
+else
+  echo "WARNING: {SSM_GPU_TS_AUTH_KEY} is not set; joining with the shared" >&2
+  echo "  non-ephemeral key. This node stays in the tailnet after the instance" >&2
+  echo "  is gone until stale-node cleanup removes it." >&2
+  TS_AUTH_KEY=$(ssm_get "{SSM_TS_AUTH_KEY}")
+fi
+"""
+    else:
+        hostname_lines = f"""\
+TS_BASE="{hostname}"
+TS_HOSTNAME="$TS_BASE"
+"""
+        auth_lines = f"""\
+TS_UP_ARGS=()
+TS_AUTH_KEY=$(ssm_get "{SSM_TS_AUTH_KEY}")
+"""
+
+    if gpu_worker:
+        # Log out on shutdown: for an ephemeral node this deletes it from the
+        # tailnet immediately, so a stopped or terminated worker never lingers
+        # as "online". Unit stop order runs this after dalston-gpu.service
+        # (ordered After= this unit) has removed the engine containers.
+        stop_lines = """\
+ExecStop=-/usr/bin/tailscale logout
+TimeoutStopSec=30
+"""
+        # Start through systemd, not by calling the script, so the unit is
+        # active and its ExecStop runs at shutdown on this first boot too.
+        # Most spot workers never boot a second time.
+        first_run = "systemctl start dalston-tailscale.service"
+    else:
+        stop_lines = ""
+        first_run = "/usr/local/bin/dalston-tailscale-join.sh"
+
     return f"""\
 # Make apt wait for the dpkg frontend lock instead of failing immediately
 # when unattended-upgrades is running. Guard: control plane is AL2023/dnf,
@@ -1094,36 +1191,54 @@ fi
 # Region via IMDS v2 (works on both Amazon Linux and Ubuntu)
 IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
 REGION=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/placement/region)
-TS_HOSTNAME="{hostname}"
+{hostname_lines}
+ssm_get() {{
+  aws ssm get-parameter --name "$1" --with-decryption \\
+    --query "Parameter.Value" --output text --region "$REGION" 2>/dev/null || true
+}}
 
-# Remove stale Tailscale node with same hostname to avoid -1 suffix
-TS_API_KEY=$(aws ssm get-parameter \\
-  --name "/dalston/tailscale-api-key" \\
-  --with-decryption \\
-  --query "Parameter.Value" \\
-  --output text --region "$REGION" 2>/dev/null) || true
-if [ -n "$TS_API_KEY" ]; then
-  curl -s -H "Authorization: Bearer $TS_API_KEY" \\
-    "https://api.tailscale.com/api/v2/tailnet/-/devices" | \\
-    python3 -c "
-import sys, json
-for d in json.load(sys.stdin).get('devices', []):
-    if d.get('hostname') == '$TS_HOSTNAME' and not d.get('online', False):
-        print(d['nodeId'])
-" | while read -r node_id; do
-    curl -s -X DELETE -H "Authorization: Bearer $TS_API_KEY" \\
-      "https://api.tailscale.com/api/v2/device/$node_id"
-    echo "Removed stale Tailscale node: $node_id ($TS_HOSTNAME)"
+# Remove offline Tailscale nodes left by earlier instances under this name:
+# the exact name (fixed-name hosts, and GPU workers from before per-instance
+# names) or the name plus an instance ID. Fails loudly, never fatally: an
+# expired API key must not stop the join.
+cleanup_stale_nodes() {{
+  local devices code
+  devices=$(mktemp)
+  code=$(curl -sS -o "$devices" -w '%{{http_code}}' \\
+    -H "Authorization: Bearer $1" \\
+    "https://api.tailscale.com/api/v2/tailnet/-/devices") || code="unreachable"
+  if [ "$code" != "200" ]; then
+    echo "WARNING: Tailscale API returned $code; stale-node cleanup skipped." >&2
+    echo "  Check {SSM_TS_API_KEY}: Tailscale API access tokens expire." >&2
+    rm -f "$devices"
+    return 0
+  fi
+  TS_BASE="$TS_BASE" python3 -c "
+import json, os, sys
+base = os.environ['TS_BASE']
+for d in json.load(open(sys.argv[1])).get('devices', []):
+    name = d.get('hostname', '')
+    if (name == base or name.startswith(base + '-i-')) and not d.get('online', False):
+        print(d['nodeId'], name)
+" "$devices" | while read -r node_id name; do
+    if curl -sS -f -o /dev/null -X DELETE -H "Authorization: Bearer $1" \\
+      "https://api.tailscale.com/api/v2/device/$node_id"; then
+      echo "Removed stale Tailscale node: $node_id ($name)"
+    else
+      echo "WARNING: could not remove stale Tailscale node $node_id ($name)" >&2
+    fi
   done
+  rm -f "$devices"
+}}
+
+TS_API_KEY=$(ssm_get "{SSM_TS_API_KEY}")
+if [ -n "$TS_API_KEY" ]; then
+  cleanup_stale_nodes "$TS_API_KEY" || echo "WARNING: stale-node cleanup failed" >&2
 fi
 
-TS_AUTH_KEY=$(aws ssm get-parameter \\
-  --name "/dalston/tailscale-auth-key" \\
-  --with-decryption \\
-  --query "Parameter.Value" \\
-  --output text --region "$REGION") || true
+{auth_lines}
 if [ -n "$TS_AUTH_KEY" ]; then
-  tailscale up --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME"
+  tailscale up --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
   echo "Tailscale joined as $TS_HOSTNAME"
 else
   echo "WARNING: No Tailscale auth key in SSM. Run 'sudo tailscale up' manually."
@@ -1142,7 +1257,7 @@ Wants=network-online.target tailscaled.service
 Type=oneshot
 ExecStart=/usr/local/bin/dalston-tailscale-join.sh
 RemainAfterExit=true
-
+{stop_lines}
 [Install]
 WantedBy=multi-user.target
 SVCEOF
@@ -1150,7 +1265,7 @@ systemctl daemon-reload
 systemctl enable dalston-tailscale.service
 
 # Run it now for first boot
-/usr/local/bin/dalston-tailscale-join.sh
+{first_run}
 """
 
 
@@ -2093,7 +2208,7 @@ def generate_gpu_worker_user_data(
     ghcr_registry = registry or os.environ.get("GHCR_REGISTRY", DEFAULT_GHCR_REGISTRY)
     hf_token = os.environ.get("HF_TOKEN", "")
     model_source = os.environ.get("DALSTON_MODEL_SOURCE", "auto")
-    ts_hostname = f"dalston-gpu-{worker_name}"
+    ts_hostname = gpu_ts_hostname_base(worker_name)
 
     # Validate engines
     for eng in engines:
@@ -2152,7 +2267,7 @@ systemctl enable docker
 usermod -aG docker ubuntu
 
 """
-        + _tailscale_cloud_init_block(ts_hostname)
+        + _tailscale_cloud_init_block(ts_hostname, gpu_worker=True)
         + r"""
 # Configure NVIDIA Container Toolkit for Docker
 for attempt in 1 2 3; do
@@ -4714,7 +4829,9 @@ def _write_gpu_prometheus_targets(
     via file_sd_configs. Prometheus rescans every 30s, so targets appear quickly.
     """
     # Build targets using Tailscale IPs (Docker's DNS can't resolve
-    # Tailscale hostnames). IPs are stable for the instance lifetime.
+    # Tailscale hostnames). A GPU worker is an ephemeral node that logs out
+    # on shutdown, so its IP changes when it is stopped and started; run
+    # `dalston-aws reconcile` afterwards to refresh these targets.
     # Use the per-worker `hostname` field set at launch time so replicas
     # of the same engine get distinct Prometheus series. Workers with an
     # empty hostname are deliberately unresolved — skip them rather than
@@ -4853,12 +4970,6 @@ def _launch_gpu(
             gpu_type=active_gpu_type,
         )
 
-    # Snapshot existing tailnet peers matching this base name *before*
-    # launching, so we can identify the new replica by set difference once
-    # cloud-init finishes and Tailscale registers the node.
-    existing_workers = list(st.gpu_workers or [])
-    ts_peers_before = _snapshot_ts_peers(f"dalston-gpu-{worker_name}")
-
     instance_id, gpu_type = launch_gpu_interactive(
         gpu_region,
         gpu_sg_id,
@@ -4875,11 +4986,16 @@ def _launch_gpu(
     gpu_inst = describe_instance(gpu_region, instance_id)
     gpu_ip = (gpu_inst.get("PublicIpAddress", "") or "") if gpu_inst else ""
 
-    # Wait for the new node to register with Tailscale and resolve its
-    # actual hostname (which may have a `-1`/`-2` suffix when replicas
-    # collide). Empty string means "unresolved, run reconcile".
-    log("Waiting for Tailscale registration to resolve worker hostname...")
-    hostname = _resolve_new_gpu_hostname(worker_name, ts_peers_before, existing_workers)
+    # The worker names itself after its instance ID, so the hostname is
+    # known now. Wait for it to join only so the Prometheus targets written
+    # below can resolve its tailnet IP.
+    hostname = gpu_ts_hostname(worker_name, instance_id)
+    log(f"Waiting for {hostname} to join the tailnet...")
+    if not _wait_for_ts_peer(hostname):
+        warn(
+            f"{hostname} has not joined the tailnet yet; its Prometheus "
+            f"target is skipped. Run 'dalston-aws reconcile' once it is online."
+        )
 
     worker = asdict(
         GpuWorker(
@@ -4968,7 +5084,7 @@ def _terminate_gpu(st: DeploymentState, name: str | None = None) -> None:
     state entries), so autoscaler-launched workers the laptop state file
     never recorded are terminated too. Each `--name` token may match the
     worker label (e.g. `pyannote`), the full Tailscale hostname (e.g.
-    `dalston-gpu-pyannote-1`), or a raw instance id (`i-...`) for
+    `dalston-gpu-pyannote-i-0123456789abcdef0`), or a raw instance id (`i-...`) for
     autoscaler-launched workers that have no state entry.
     """
     _adopt_legacy_gpu_tags(st)
@@ -5202,6 +5318,11 @@ def cmd_up(args: argparse.Namespace) -> None:
             failures.append((label, w["instance_id"], str(e)))
             warn(f"Failed to start GPU worker '{label}' ({w['instance_id']}): {e}")
     log("Start command sent. Instances booting...")
+    if st.gpu_workers:
+        log(
+            "GPU workers rejoin the tailnet with new IPs; run "
+            "'dalston-aws reconcile' once they are up to refresh Prometheus."
+        )
 
     if failures:
         warn(
@@ -5344,8 +5465,8 @@ def _snapshot_ts_peers(base_hostname: str) -> set[str] | None:
 
     Returns None when Tailscale itself is unavailable so callers can
     distinguish "no matching peers" from "tailnet not reachable" — the
-    latter means polling is futile. Used by `_launch_gpu` to diff peers
-    before/after launch and by `cmd_reconcile`.
+    latter means polling is futile. Used by `cmd_reconcile` for workers
+    launched before per-instance names.
     """
     import re
 
@@ -5360,76 +5481,25 @@ def _snapshot_ts_peers(base_hostname: str) -> set[str] | None:
     }
 
 
-def _gpu_hostname_fallback(
-    base_host: str, existing_workers: list[dict[str, Any]], reason: str
-) -> str:
-    """Compute the fallback hostname when a new GPU's tailnet name can't be resolved.
-
-    Returns the base hostname if no sibling already holds it; otherwise
-    returns "" so the caller records an unresolved entry that
-    `dalston-aws reconcile` can fix later.
-    """
-    sibling_hosts = {w.get("hostname") or "" for w in existing_workers}
-    if base_host in sibling_hosts:
-        warn(
-            f"Could not resolve Tailscale hostname for new GPU worker "
-            f"({reason}); '{base_host}' is already in use by another worker. "
-            f"Recording unresolved entry — run 'dalston-aws reconcile' once "
-            f"the worker is online."
-        )
-        return ""
-    warn(
-        f"Could not resolve Tailscale hostname for new GPU worker "
-        f"({reason}); falling back to '{base_host}'. Run "
-        f"'dalston-aws reconcile' to verify."
-    )
-    return base_host
-
-
-def _resolve_new_gpu_hostname(
-    base_name: str,
-    peers_before: set[str] | None,
-    existing_workers: list[dict[str, Any]],
-    wait_seconds: int = 300,
-) -> str:
-    """Wait for a freshly-launched GPU to appear on the tailnet and return its hostname.
-
-    `peers_before` is the snapshot taken before the launch (or None if
-    Tailscale was already unreachable). The function polls `tailscale
-    status` for up to `wait_seconds` and picks the new peer that wasn't
-    in the snapshot. If Tailscale is unavailable or no new peer appears,
-    falls back via `_gpu_hostname_fallback`.
-    """
-    base_host = f"dalston-gpu-{base_name}"
-    if peers_before is None:
-        return _gpu_hostname_fallback(
-            base_host, existing_workers, "Tailscale unavailable on operator host"
-        )
-
+def _wait_for_ts_peer(hostname: str, wait_seconds: int = 300) -> bool:
+    """Poll the tailnet until `hostname` is online. False on timeout or when
+    Tailscale is unavailable on the operator host."""
     deadline = time.monotonic() + wait_seconds
     while time.monotonic() < deadline:
-        after = _snapshot_ts_peers(base_host)
-        if after is None:
-            return _gpu_hostname_fallback(
-                base_host, existing_workers, "Tailscale became unavailable mid-poll"
-            )
-        new = sorted(after - peers_before)
-        if new:
-            return new[0]
+        if _tailscale_peers() is None:
+            return False
+        if _resolve_tailscale_ip(hostname):
+            return True
         time.sleep(5)
-
-    return _gpu_hostname_fallback(
-        base_host, existing_workers, f"no new peer after {wait_seconds}s"
-    )
+    return False
 
 
 @contextmanager
 def _launch_lock() -> Any:
     """Serialize concurrent `dalston-aws launch gpu` invocations.
 
-    Without this, two near-simultaneous launches would compute their peer
-    snapshots before either new node has registered with Tailscale, causing
-    both to claim the same hostname.
+    Concurrent launches would otherwise read and rewrite the shared state
+    file at the same time and lose each other's worker entries.
     """
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock_path = STATE_DIR / "launch.lock"
@@ -5548,23 +5618,42 @@ def cmd_ssh(args: argparse.Namespace) -> None:
 
 
 def cmd_reconcile(args: argparse.Namespace) -> None:
-    """Re-resolve Tailscale hostnames for GPU workers with unresolved entries.
+    """Re-resolve Tailscale hostnames for GPU workers and refresh Prometheus.
 
-    Runs `tailscale status` and matches live peers to state entries that
-    have an empty `hostname` field. Auto-assigns only when a base label has
+    Entries with an empty `hostname` field first get the per-instance name
+    (`gpu_ts_hostname`) when that peer is online. Remaining entries come
+    from launches before per-instance names: live peers named
+    `dalston-gpu-<label>[-N]` are auto-assigned only when a base label has
     exactly one unresolved entry *and* exactly one unclaimed peer — any
     other shape is ambiguous and reported so the operator can re-launch
-    the affected worker. Snapshots Tailscale once per unique base label,
-    not once per unresolved entry.
+    the affected worker.
+
+    Prometheus targets are rewritten every run: GPU workers are ephemeral
+    nodes, so a stopped and restarted worker rejoins with a new tailnet IP.
     """
     st = require_state()
     if not st.gpu_workers:
         log("No GPU workers to reconcile.")
         return
 
-    unresolved = [w for w in st.gpu_workers if not w.get("hostname")]
+    resolved = 0
+    unresolved = []
+    for w in st.gpu_workers:
+        if w.get("hostname"):
+            continue
+        per_instance = gpu_ts_hostname(w["name"], w["instance_id"])
+        if _resolve_tailscale_ip(per_instance):
+            w["hostname"] = per_instance
+            resolved += 1
+            log(f"Resolved '{w['name']}' ({w['instance_id']}) -> {per_instance}")
+        else:
+            unresolved.append(w)
+
     if not unresolved:
+        if resolved:
+            save_state(st)
         log("All GPU workers have resolved hostnames.")
+        _write_gpu_prometheus_targets(st.gpu_workers, key_name=st.key_name)
         return
 
     log(f"Reconciling {len(unresolved)} unresolved worker(s)...")
@@ -5574,7 +5663,6 @@ def cmd_reconcile(args: argparse.Namespace) -> None:
     for w in unresolved:
         by_base.setdefault(f"dalston-gpu-{w['name']}", []).append(w)
 
-    resolved = 0
     for base_host, group in by_base.items():
         peers = _snapshot_ts_peers(base_host)
         if peers is None:
@@ -5617,12 +5705,11 @@ def cmd_reconcile(args: argparse.Namespace) -> None:
     if resolved:
         save_state(st)
         log(f"Reconciled {resolved} worker(s).")
-        # Workers that had unresolved hostnames were skipped from the
-        # Prometheus targets file at launch time; rewrite it now so
-        # observability is restored without waiting for the next launch.
-        _write_gpu_prometheus_targets(st.gpu_workers, key_name=st.key_name)
     else:
         warn("No workers could be reconciled.")
+    # Workers skipped at launch (not yet online) or restarted since (new
+    # tailnet IP) need fresh targets; rewriting is idempotent.
+    _write_gpu_prometheus_targets(st.gpu_workers, key_name=st.key_name)
 
 
 def cmd_patch(args: argparse.Namespace) -> None:
@@ -6049,7 +6136,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "GPU worker label (e.g. 'pyannote') or full Tailscale hostname "
-            "(e.g. 'dalston-gpu-pyannote-1'). Hostname is required to pick "
+            "(e.g. 'dalston-gpu-pyannote-i-0123456789abcdef0'). Hostname is "
+            "required to pick "
             "between replicas of the same engine."
         ),
     )
@@ -6140,7 +6228,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Terminate specific GPU worker(s), comma-separated. Each token "
             "matches either an engine label (e.g. 'pyannote' — terminates "
             "all replicas) or a full Tailscale hostname (e.g. "
-            "'dalston-gpu-pyannote-1' — terminates one replica)."
+            "'dalston-gpu-pyannote-i-0123456789abcdef0' — terminates one "
+            "replica)."
         ),
     )
     p_term.set_defaults(func=cmd_terminate)
@@ -6148,7 +6237,10 @@ def build_parser() -> argparse.ArgumentParser:
     # reconcile
     p_reconcile = sub.add_parser(
         "reconcile",
-        help="Re-resolve Tailscale hostnames for GPU workers with unresolved entries",
+        help=(
+            "Re-resolve unresolved GPU worker hostnames and refresh "
+            "Prometheus targets (run after restarting GPU workers)"
+        ),
     )
     p_reconcile.set_defaults(func=cmd_reconcile)
 
