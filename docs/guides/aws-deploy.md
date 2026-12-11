@@ -39,8 +39,10 @@ The examples below assume `dalston-aws` resolves to that command.
    `dalston-control-plane`, which GPU workers use to reach it.
 
    `/dalston/tailscale-api-key` is optional. When present, bootstrap removes
-   disconnected nodes that would take the host's name before joining; it
-   never removes a node the API reports as connected. It logs a warning
+   a disconnected earlier registration under the host's own name before
+   joining, so a relaunched control plane keeps the name
+   `dalston-control-plane`. It never removes a node the API reports as
+   connected, or another host's node. It logs a warning
    if the API rejects the token. Tailscale API access tokens expire, so a
    cleanup warning usually means a new token is due. Join output is in
    `/var/log/user-data.log` on first boot and in

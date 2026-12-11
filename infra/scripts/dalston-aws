@@ -1158,8 +1158,8 @@ if [ -n "$TS_AUTH_KEY" ]; then
 else
   echo "WARNING: {SSM_GPU_TS_AUTH_KEY} is not set; joining with the shared" >&2
   echo "  non-ephemeral key. This node stays in the tailnet after the instance" >&2
-  echo "  is gone until stale-node cleanup removes it." >&2
-  TS_AUTH_KEY=$(ssm_get "{SSM_TS_AUTH_KEY}")
+  echo "  is gone; remove it in the Tailscale admin console." >&2
+  TS_AUTH_KEY=$(ssm_get_strict "{SSM_TS_AUTH_KEY}") || exit 1
 fi
 """
         joined_lines = """\
@@ -1273,18 +1273,15 @@ ssm_get_strict() {{
   return 1
 }}
 
-# Remove disconnected Tailscale nodes that would take this host's name.
-# Only nodes the API reports as connectedToControl=false are removed, so a
-# live node is never deleted.
-# - A node with this host's own name is a previous registration of this
-#   host (fixed-name hosts: the instance it replaces). It goes at once, so
-#   a quick control-plane relaunch still claims its canonical name.
-# - GPU workers also remove nodes under the pre-per-instance shape name,
-#   but only when last seen more than 15 minutes ago: that name was shared
-#   by replicas, and one may only be briefly disconnected.
-# Other workers' per-instance nodes are never touched; a stopped worker
-# keeps its registration. Fails loudly, never fatally: an expired API key
-# must not stop the join.
+# Remove disconnected Tailscale nodes holding this host's own name: a
+# previous registration of this host (for fixed-name hosts, the instance it
+# replaces). Without this the new node would join as "<name>-1"; a quick
+# control-plane relaunch must still claim its canonical name. Only nodes
+# the API reports as connectedToControl=false are removed, so a live node
+# is never deleted, and no other host's node is touched: the API cannot
+# tell a stopped instance, which resumes its registration, from a
+# terminated one. Fails loudly, never fatally: an expired API key must not
+# stop the join.
 cleanup_stale_nodes() {{
   local devices code stale node_id name
   devices=$(mktemp)
@@ -1297,26 +1294,12 @@ cleanup_stale_nodes() {{
     rm -f "$devices"
     return 0
   fi
-  if ! stale=$(TS_BASE="$TS_BASE" TS_HOSTNAME="$TS_HOSTNAME" python3 -c "
+  if ! stale=$(TS_HOSTNAME="$TS_HOSTNAME" python3 -c "
 import json, os, sys
-from datetime import datetime, timedelta, timezone
-base = os.environ['TS_BASE']
 own = os.environ['TS_HOSTNAME']
-cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
 for d in json.load(open(sys.argv[1])).get('devices', []):
-    name = d.get('hostname', '')
-    if name not in (own, base):
-        continue
-    if d.get('connectedToControl') is not False:
-        continue
-    if name != own:
-        try:
-            seen = datetime.fromisoformat(d['lastSeen'].replace('Z', '+00:00'))
-        except (KeyError, AttributeError, ValueError):
-            continue
-        if seen >= cutoff:
-            continue
-    print(d['nodeId'], name)
+    if d.get('hostname') == own and d.get('connectedToControl') is False:
+        print(d['nodeId'], own)
 " "$devices"); then
     echo "WARNING: could not parse the Tailscale device list; stale-node cleanup skipped." >&2
     rm -f "$devices"
@@ -5746,8 +5729,25 @@ def cmd_reconcile(args: argparse.Namespace) -> None:
 
     resolved = 0
     unresolved = []
+    peers = _tailscale_peers() or {}
     for w in st.gpu_workers:
         if w.get("hostname"):
+            # A worker that re-enrolled while its previous registration
+            # still existed got a "-1" style DNS suffix. Its Tailscale
+            # HostName is still the per-instance name, so follow it.
+            per_instance = gpu_ts_hostname(w["name"], w["instance_id"])
+            if w["hostname"] == per_instance or w["hostname"].startswith(
+                per_instance + "-"
+            ):
+                online = sorted(
+                    _peer_shortname(peer)
+                    for peer in peers.values()
+                    if peer.get("HostName") == per_instance and peer.get("Online")
+                )
+                if online and w["hostname"] not in online:
+                    log(f"'{w['hostname']}' is now on the tailnet as {online[0]}")
+                    w["hostname"] = online[0]
+                    resolved += 1
             continue
         per_instance = gpu_ts_hostname(w["name"], w["instance_id"])
         if _resolve_tailscale_ip(per_instance):

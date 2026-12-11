@@ -358,45 +358,33 @@ class TestJoinScript:
         assert "No Tailscale auth key in SSM" in proc.stdout
         assert not any(c.startswith("tailscale up") for c in calls)
 
-    def test_gpu_cleanup_removes_only_stale_names_it_would_take(self, run_join) -> None:
+    def test_gpu_cleanup_removes_only_its_own_earlier_registration(
+        self, run_join
+    ) -> None:
         """Fixture uses the real devices API shape: `connectedToControl` and
         `lastSeen` (omitted while connected). There is no `online` field."""
         own = f"dalston-gpu-nemo-{INSTANCE_ID}"
         gone = {"connectedToControl": False, "lastSeen": LONG_AGO}
         devices = [
-            # Stale: pre-per-instance shape name, and this instance's own
-            # earlier registration (even if it disconnected a moment ago).
+            # This instance's own earlier registration: remove.
+            {"nodeId": "n-self", "hostname": own, **gone},
+            # Own name but reported connected, or liveness unknown: keep.
+            {"nodeId": "n-self-live", "hostname": own, "connectedToControl": True},
+            {"nodeId": "n-self-unknown", "hostname": own},
+            # Workers under the old shared shape name, stopped or live: keep.
+            # A stopped one resumes its registration on start.
             {"nodeId": "n-old", "hostname": "dalston-gpu-nemo", **gone},
-            {
-                "nodeId": "n-self",
-                "hostname": own,
-                "connectedToControl": False,
-                "lastSeen": "2999-01-01T00:00:00Z",
-            },
-            # Live replica under the old shape name: keep.
             {
                 "nodeId": "n-live-old",
                 "hostname": "dalston-gpu-nemo",
                 "connectedToControl": True,
             },
-            # Old shape name, disconnected a moment ago (blip): keep.
-            {
-                "nodeId": "n-blip",
-                "hostname": "dalston-gpu-nemo",
-                "connectedToControl": False,
-                "lastSeen": "2999-01-01T00:00:00Z",
-            },
-            # Liveness unknown (field missing): keep.
-            {"nodeId": "n-unknown", "hostname": "dalston-gpu-nemo"},
-            # Another worker of this shape, stopped long ago: keep. It may
-            # be a shared-key worker that resumes its session on start.
+            # Another worker of this shape, stopped long ago: keep.
             {
                 "nodeId": "n-sibling",
                 "hostname": "dalston-gpu-nemo-i-0aaaaaaaaaaaaaaaa",
                 **gone,
             },
-            # Another shape sharing the prefix: keep.
-            {"nodeId": "n-other", "hostname": "dalston-gpu-nemo-pyannote", **gone},
         ]
         proc, calls = run_join(
             base="dalston-gpu-nemo",
@@ -406,7 +394,7 @@ class TestJoinScript:
         )
         assert proc.returncode == 0, proc.stderr
         deleted = {c.rsplit("/", 1)[1] for c in calls if "-X DELETE" in c}
-        assert deleted == {"n-old", "n-self"}
+        assert deleted == {"n-self"}
 
     def test_fixed_name_host_reclaims_its_name_from_a_just_stopped_node(
         self, run_join
@@ -543,4 +531,20 @@ class TestReconcile:
             {"k": _peer("dalston-gpu-onnx-1", "100.64.0.9")},
         )
         assert workers[0]["hostname"] == "dalston-gpu-onnx-1"
+        assert saved and targets
+
+    def test_follows_a_worker_whose_node_got_a_dns_suffix(
+        self, daws, monkeypatch
+    ) -> None:
+        host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
+        workers = [{"name": "onnx", "hostname": host, "instance_id": INSTANCE_ID}]
+        suffixed = _peer(host, "100.64.0.9")
+        suffixed["DNSName"] = f"{host}-1.tail1234.ts.net."
+        saved, targets = self._run(
+            daws,
+            monkeypatch,
+            workers,
+            {"old": _peer(host, "100.64.0.8", online=False), "new": suffixed},
+        )
+        assert workers[0]["hostname"] == f"{host}-1"
         assert saved and targets
