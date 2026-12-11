@@ -133,6 +133,8 @@ aws ec2 enable-ebs-encryption-by-default --region eu-west-2
 - SSM parameter migration: move the Tailscale auth key to `/dalston/ctrl/tailscale-auth-key`; create a **separate GPU-join key** at `/dalston/gpu/tailscale-auth-key` that is **tagged (`tag:dalston-gpu`), ephemeral, and pre-authorized** — a stolen GPU key can then only mint nodes that the Grants policy (93.4) confines to GPU-level access, and ephemeral nodes vanish on disconnect.
 - State file (`aws-state.yaml`) gains `gpu_instance_profile`; `up`/`launch` paths select profile by role.
 
+**Landed early (GPU join only):** GPU workers already read `/dalston/gpu/tailscale-auth-key` (an OAuth client secret with `tag:dalston-gpu`, joined with `?ephemeral=true&preauthorized=true`, or a tagged ephemeral auth key), register as `dalston-gpu-<engines>-<instance id>`, and run `tailscale logout` on shutdown. This fixed offline `dalston-gpu-*` nodes accumulating in the tailnet. They fall back to `/dalston/tailscale-auth-key` when the GPU parameter is missing. Still open here: the control-plane key move to `/dalston/ctrl/` and the IAM split.
+
 Live migration: `aws ec2 replace-iam-instance-profile-association` on the control plane (no restart needed); GPU workers pick up the new profile on next relaunch.
 
 ---

@@ -35,12 +35,64 @@ The examples below assume `dalston-aws` resolves to that command.
      --value tskey-auth-...
    ```
 
-   `/dalston/tailscale-api-key` is optional. When present, bootstrap can remove
-   an offline node with the same hostname before joining.
+   The control plane joins with this key under the fixed name
+   `dalston-control-plane`, which GPU workers use to reach it.
 
-5. For tailnet HTTPS, enable HTTPS certificates in the Tailscale DNS settings.
+   `/dalston/tailscale-api-key` is optional. When present, bootstrap removes
+   a disconnected earlier registration under the host's own name before
+   joining, so a relaunched control plane keeps the name
+   `dalston-control-plane`. It never removes a node the API reports as
+   connected, or another host's node. It logs a warning
+   if the API rejects the token. Tailscale API access tokens expire, so a
+   cleanup warning usually means a new token is due. Join output is in
+   `/var/log/user-data.log` on first boot and in
+   `journalctl -u dalston-tailscale` on GPU workers.
 
-6. Export `HF_TOKEN` before `launch` when a selected worker includes
+5. Store the GPU worker credential. GPU workers join as **ephemeral** nodes
+   tagged `tag:dalston-gpu`, each named `dalston-gpu-<engines>-<instance id>`,
+   and log out when the instance shuts down, so dead workers disappear from
+   the tailnet instead of piling up offline. The per-instance name means a
+   new worker never collides with one that is still shutting down.
+
+   In the Tailscale admin console, add the tag owner to the policy file:
+
+   ```json
+   "tagOwners": { "tag:dalston-gpu": ["autogroup:admin"] }
+   ```
+
+   `tagOwners` only allows the tag to be assigned; it grants no network
+   access. A tagged node is no longer covered by rules that match your own
+   user or devices. With the default allow-all policy nothing more is
+   needed. With a restricted policy, grant `tag:dalston-gpu` access to the
+   control plane on TCP 6379 (Redis), 4317 (OTLP) and 3100 (Loki), the
+   control plane access to `tag:dalston-gpu` on 9000 (realtime) and
+   on 9100 upward for metrics (one port per engine on the worker: 9100,
+   9101, ...), and your admin device access on 22. Without these,
+   workers join the tailnet but cannot pick up work.
+
+   Then create an OAuth client with the **Auth Keys (write)** scope and the
+   `tag:dalston-gpu` tag, and store its secret in every region that runs GPU
+   workers:
+
+   ```bash
+   aws ssm put-parameter \
+     --name /dalston/gpu/tailscale-auth-key \
+     --type SecureString \
+     --overwrite \
+     --value tskey-client-...
+   ```
+
+   An OAuth client secret does not expire, unlike auth keys (at most 90
+   days). A `tskey-auth-...` key also works if you create it reusable,
+   ephemeral, pre-approved and tagged `tag:dalston-gpu`. If this parameter
+   does not exist, workers fall back to the shared key above and stay in
+   the tailnet after they are gone; bootstrap logs a warning when that
+   happens. If the parameter exists but cannot be read, the join fails
+   instead of falling back.
+
+6. For tailnet HTTPS, enable HTTPS certificates in the Tailscale DNS settings.
+
+7. Export `HF_TOKEN` before `launch` when a selected worker includes
    `pyannote`.
 
 Do not `source .env.example` before running this tool: its MinIO credentials
@@ -180,7 +232,12 @@ dalston-aws patch
 ```
 
 Multiple GPU workers with the same engine label are distinguished by their
-resolved Tailscale hostnames. Use `--name` to choose one.
+Tailscale hostnames, which end in the EC2 instance ID. Use `--name` to
+choose one.
+
+A GPU worker gets a new tailnet IP each time it starts, because it logs out
+on shutdown. After `dalston-aws up` restarts stopped workers, run
+`dalston-aws reconcile` to refresh the Prometheus scrape targets.
 
 Lifecycle commands have different consequences:
 
