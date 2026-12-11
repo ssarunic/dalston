@@ -39,10 +39,12 @@ The examples below assume `dalston-aws` resolves to that command.
    `dalston-control-plane`, which GPU workers use to reach it.
 
    `/dalston/tailscale-api-key` is optional. When present, bootstrap removes
-   offline nodes left under the same name before joining, and logs a warning
+   nodes left under the same name before joining: only nodes the API reports
+   as disconnected and last seen more than 15 minutes ago. It logs a warning
    if the API rejects the token. Tailscale API access tokens expire, so a
-   cleanup warning in `/var/log/user-data.log` usually means a new token is
-   due.
+   cleanup warning usually means a new token is due. Join output is in
+   `/var/log/user-data.log` on first boot and in
+   `journalctl -u dalston-tailscale` on GPU workers.
 
 5. Store the GPU worker credential. GPU workers join as **ephemeral** nodes
    tagged `tag:dalston-gpu`, each named `dalston-gpu-<engines>-<instance id>`,
@@ -55,6 +57,15 @@ The examples below assume `dalston-aws` resolves to that command.
    ```json
    "tagOwners": { "tag:dalston-gpu": ["autogroup:admin"] }
    ```
+
+   `tagOwners` only allows the tag to be assigned; it grants no network
+   access. A tagged node is no longer covered by rules that match your own
+   user or devices. With the default allow-all policy nothing more is
+   needed. With a restricted policy, grant `tag:dalston-gpu` access to the
+   control plane on TCP 6379 (Redis), 4317 (OTLP) and 3100 (Loki), the
+   control plane access to `tag:dalston-gpu` on 9000 (realtime) and
+   9100-9101 (metrics), and your admin device access on 22. Without these,
+   workers join the tailnet but cannot pick up work.
 
    Then create an OAuth client with the **Auth Keys (write)** scope and the
    `tag:dalston-gpu` tag, and store its secret in every region that runs GPU
@@ -70,9 +81,11 @@ The examples below assume `dalston-aws` resolves to that command.
 
    An OAuth client secret does not expire, unlike auth keys (at most 90
    days). A `tskey-auth-...` key also works if you create it reusable,
-   ephemeral, pre-approved and tagged `tag:dalston-gpu`. Without this
-   parameter, workers fall back to the shared key above and stay in the
-   tailnet after they are gone; bootstrap logs a warning when that happens.
+   ephemeral, pre-approved and tagged `tag:dalston-gpu`. If this parameter
+   does not exist, workers fall back to the shared key above and stay in
+   the tailnet after they are gone; bootstrap logs a warning when that
+   happens. If the parameter exists but cannot be read, the join fails
+   instead of falling back.
 
 6. For tailnet HTTPS, enable HTTPS certificates in the Tailscale DNS settings.
 

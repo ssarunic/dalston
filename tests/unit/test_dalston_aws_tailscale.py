@@ -16,6 +16,7 @@ import os
 import shutil
 import subprocess
 import sys
+import types
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -73,9 +74,12 @@ class TestGpuHostname:
 
 
 class TestCloudInitBlock:
-    def test_gpu_block_logs_out_on_shutdown(self, daws) -> None:
+    def test_gpu_block_logs_out_only_when_ephemeral(self, daws) -> None:
         block = daws._tailscale_cloud_init_block("dalston-gpu-onnx", gpu_worker=True)
-        assert "ExecStop=-/usr/bin/tailscale logout" in block
+        assert (
+            "ExecStop=-/bin/sh -c 'if [ -f /var/lib/dalston-tailscale-ephemeral ]; "
+            "then /usr/bin/tailscale logout; fi'"
+        ) in block
         # Started through systemd so ExecStop also runs on the first boot.
         assert "systemctl start dalston-tailscale.service" in block
 
@@ -89,7 +93,26 @@ class TestCloudInitBlock:
         ud = daws.generate_gpu_worker_user_data("bucket", "eu-west-2", "onnx", ["onnx"])
         assert 'TS_BASE="dalston-gpu-onnx"' in ud
         assert "/dalston/gpu/tailscale-auth-key" in ud
-        assert "ExecStop=-/usr/bin/tailscale logout" in ud
+        assert "tailscale logout" in ud
+
+    def test_single_engine_user_data_keeps_fixed_name(self, daws) -> None:
+        ud = daws.generate_single_engine_user_data(
+            "onnx", "eu-west-2", "dalston-engine-onnx"
+        )
+        assert 'TS_BASE="dalston-engine-onnx"' in ud
+        assert "tailscale logout" not in ud
+        assert "/dalston/gpu/tailscale-auth-key" not in ud
+
+    @pytest.mark.parametrize("gpu_worker", [True, False])
+    def test_rendered_block_is_valid_bash(self, daws, gpu_worker, tmp_path) -> None:
+        if shutil.which("bash") is None:
+            pytest.skip("bash not available")
+        script = tmp_path / "block.sh"
+        script.write_text(
+            daws._tailscale_cloud_init_block("dalston-x", gpu_worker=gpu_worker)
+        )
+        proc = subprocess.run(["bash", "-n", str(script)], capture_output=True)
+        assert proc.returncode == 0, proc.stderr
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +124,10 @@ echo "curl $*" >> "$STUB_LOG"
 case "$*" in
   *api/token*) echo TOKEN ;;
   *placement/region*) echo eu-west-2 ;;
-  *meta-data/instance-id*) echo "$STUB_INSTANCE_ID" ;;
+  *meta-data/instance-id*)
+    [ -n "$STUB_INSTANCE_ID" ] || exit 22
+    echo "$STUB_INSTANCE_ID"
+    ;;
   *"-X DELETE"*) exit 0 ;;
   *tailnet/-/devices*)
     prev=""
@@ -115,6 +141,8 @@ case "$*" in
 esac
 """
 
+# Mirrors the AWS CLI: a missing parameter is an error naming
+# ParameterNotFound; STUB_SSM_GPU_ERROR simulates any other failure.
 AWS_STUB = r"""#!/bin/bash
 prev=""
 for a in "$@"; do
@@ -122,19 +150,36 @@ for a in "$@"; do
   prev="$a"
 done
 case "$name" in
-  /dalston/gpu/tailscale-auth-key) value="$STUB_SSM_GPU" ;;
+  /dalston/gpu/tailscale-auth-key)
+    if [ -n "$STUB_SSM_GPU_ERROR" ]; then
+      echo "An error occurred ($STUB_SSM_GPU_ERROR) when calling GetParameter" >&2
+      exit 254
+    fi
+    value="$STUB_SSM_GPU"
+    ;;
   /dalston/tailscale-auth-key) value="$STUB_SSM_SHARED" ;;
   /dalston/tailscale-api-key) value="$STUB_SSM_API" ;;
 esac
-[ -n "$value" ] || exit 254
+if [ -z "$value" ]; then
+  echo "An error occurred (ParameterNotFound) when calling GetParameter" >&2
+  exit 254
+fi
 echo "$value"
 """
 
 TAILSCALE_STUB = r"""#!/bin/bash
 echo "tailscale $*" >> "$STUB_LOG"
-[ "$1" = "status" ] && exit 1
+[ "$1" = "status" ] && exit "${STUB_STATUS_RC:-1}"
 exit 0
 """
+
+RUNNING_STATUS_STUB = r"""#!/bin/bash
+echo "tailscale $*" >> "$STUB_LOG"
+[ "$1" = "status" ] && echo '{"BackendState": "Running"}'
+exit 0
+"""
+
+LONG_AGO = "2026-01-01T00:00:00Z"
 
 
 def _join_script(block: str) -> str:
@@ -147,47 +192,59 @@ def run_join(daws, tmp_path):
         pytest.skip("bash not available")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, body in (
-        ("curl", CURL_STUB),
-        ("aws", AWS_STUB),
-        ("tailscale", TAILSCALE_STUB),
-    ):
-        stub = bin_dir / name
-        stub.write_text(body)
-        stub.chmod(0o755)
+    marker = tmp_path / "ephemeral-marker"
 
     def run(
         *,
         gpu_worker: bool = True,
         base: str = "dalston-gpu-nemo-pyannote",
         gpu_key: str = "",
+        gpu_key_error: str = "",
         shared_key: str = "tskey-auth-shared",
         api_key: str = "",
-        devices: list[dict] | None = None,
+        devices: object = None,
         api_code: str = "200",
+        instance_id: str = INSTANCE_ID,
+        already_running: bool = False,
     ) -> tuple[subprocess.CompletedProcess, list[str]]:
+        for name, body in (
+            ("curl", CURL_STUB),
+            ("aws", AWS_STUB),
+            ("tailscale", RUNNING_STATUS_STUB if already_running else TAILSCALE_STUB),
+        ):
+            stub = bin_dir / name
+            stub.write_text(body)
+            stub.chmod(0o755)
         script = tmp_path / "join.sh"
         script.write_text(
             _join_script(daws._tailscale_cloud_init_block(base, gpu_worker=gpu_worker))
         )
         log = tmp_path / "calls.log"
         log.write_text("")
+        if isinstance(devices, str):
+            devices_body = devices
+        else:
+            devices_body = json.dumps({"devices": devices or []})
         env = {
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "STUB_LOG": str(log),
-            "STUB_INSTANCE_ID": INSTANCE_ID,
+            "STUB_INSTANCE_ID": instance_id,
             "STUB_SSM_GPU": gpu_key,
+            "STUB_SSM_GPU_ERROR": gpu_key_error,
             "STUB_SSM_SHARED": shared_key,
             "STUB_SSM_API": api_key,
-            "STUB_DEVICES": json.dumps({"devices": devices or []}),
+            "STUB_DEVICES": devices_body,
             "STUB_API_CODE": api_code,
+            "DALSTON_TS_RETRY_SLEEP": "0",
+            "DALSTON_TS_EPHEMERAL_MARKER": str(marker),
         }
         proc = subprocess.run(
-            ["bash", str(script)], env=env, capture_output=True, text=True, timeout=30
+            ["bash", str(script)], env=env, capture_output=True, text=True, timeout=60
         )
         return proc, log.read_text().splitlines()
 
+    run.marker = marker
     return run
 
 
@@ -205,22 +262,53 @@ class TestJoinScript:
             "tailscale up "
             "--authkey=tskey-client-abc?ephemeral=true&preauthorized=true "
             f"--hostname=dalston-gpu-nemo-pyannote-{INSTANCE_ID} "
-            "--advertise-tags=tag:dalston-gpu"
+            "--reset --advertise-tags=tag:dalston-gpu"
         )
+        assert run_join.marker.exists()
+
+    def test_oauth_secret_with_parameters_is_not_double_suffixed(
+        self, run_join
+    ) -> None:
+        proc, calls = run_join(gpu_key="tskey-client-abc?ephemeral=true")
+        assert proc.returncode == 0, proc.stderr
+        assert "--authkey=tskey-client-abc?ephemeral=true " in _up_call(calls)
 
     def test_tagged_auth_key_is_used_as_is(self, run_join) -> None:
         proc, calls = run_join(gpu_key="tskey-auth-gpu")
         assert proc.returncode == 0, proc.stderr
         assert _up_call(calls) == (
             "tailscale up --authkey=tskey-auth-gpu "
-            f"--hostname=dalston-gpu-nemo-pyannote-{INSTANCE_ID}"
+            f"--hostname=dalston-gpu-nemo-pyannote-{INSTANCE_ID} --reset"
         )
+        assert run_join.marker.exists()
 
     def test_missing_gpu_key_falls_back_to_shared_key_loudly(self, run_join) -> None:
+        run_join.marker.write_text("")  # left by an earlier ephemeral join
         proc, calls = run_join(gpu_key="")
         assert proc.returncode == 0, proc.stderr
         assert "--authkey=tskey-auth-shared " in _up_call(calls)
         assert "/dalston/gpu/tailscale-auth-key is not set" in proc.stderr
+        # A shared-key node keeps its session: the stop hook must not log out.
+        assert not run_join.marker.exists()
+
+    def test_unreadable_gpu_key_fails_instead_of_using_shared_key(
+        self, run_join
+    ) -> None:
+        proc, calls = run_join(gpu_key="tskey-client-abc", gpu_key_error="AccessDenied")
+        assert proc.returncode != 0
+        assert "could not read /dalston/gpu/tailscale-auth-key" in proc.stderr
+        assert not any(c.startswith("tailscale up") for c in calls)
+
+    def test_missing_instance_id_fails_the_join(self, run_join) -> None:
+        proc, calls = run_join(gpu_key="tskey-client-abc", instance_id="")
+        assert proc.returncode != 0
+        assert "could not read the EC2 instance ID" in proc.stderr
+        assert not any(c.startswith("tailscale up") for c in calls)
+
+    def test_already_connected_node_is_left_alone(self, run_join) -> None:
+        proc, calls = run_join(gpu_key="tskey-client-abc", already_running=True)
+        assert proc.returncode == 0, proc.stderr
+        assert not any(c.startswith("tailscale up") for c in calls)
 
     def test_control_plane_keeps_fixed_name_and_shared_key(self, run_join) -> None:
         proc, calls = run_join(gpu_worker=False, base="dalston-control-plane")
@@ -228,27 +316,57 @@ class TestJoinScript:
         assert _up_call(calls) == (
             "tailscale up --authkey=tskey-auth-shared --hostname=dalston-control-plane"
         )
+        assert not run_join.marker.exists()
 
-    def test_cleanup_deletes_only_offline_nodes_of_this_shape(self, run_join) -> None:
+    def test_no_auth_key_at_all_warns_without_joining(self, run_join) -> None:
+        proc, calls = run_join(gpu_worker=False, base="dalston-x", shared_key="")
+        assert proc.returncode == 0, proc.stderr
+        assert "No Tailscale auth key in SSM" in proc.stdout
+        assert not any(c.startswith("tailscale up") for c in calls)
+
+    def test_cleanup_never_deletes_live_or_recent_nodes(self, run_join) -> None:
+        """Fixture uses the real devices API shape: `connectedToControl` and
+        `lastSeen` (omitted while connected). There is no `online` field."""
         devices = [
-            # Offline leftovers of this shape: old fixed name and per-instance.
-            {"nodeId": "n-old", "hostname": "dalston-gpu-nemo", "online": False},
+            # Stale leftovers of this shape: old fixed name and per-instance.
+            {
+                "nodeId": "n-old",
+                "hostname": "dalston-gpu-nemo",
+                "connectedToControl": False,
+                "lastSeen": LONG_AGO,
+            },
             {
                 "nodeId": "n-inst",
                 "hostname": "dalston-gpu-nemo-i-0aaaaaaaaaaaaaaaa",
-                "online": False,
+                "connectedToControl": False,
+                "lastSeen": LONG_AGO,
             },
-            # Live replica of this shape: keep.
+            # Live replicas, old-style and per-instance: keep.
+            {
+                "nodeId": "n-live-old",
+                "hostname": "dalston-gpu-nemo",
+                "connectedToControl": True,
+            },
             {
                 "nodeId": "n-live",
                 "hostname": "dalston-gpu-nemo-i-0bbbbbbbbbbbbbbbb",
-                "online": True,
+                "connectedToControl": True,
             },
+            # Disconnected a moment ago (network blip): keep.
+            {
+                "nodeId": "n-blip",
+                "hostname": "dalston-gpu-nemo-i-0cccccccccccccccc",
+                "connectedToControl": False,
+                "lastSeen": "2999-01-01T00:00:00Z",
+            },
+            # Liveness unknown (field missing): keep.
+            {"nodeId": "n-unknown", "hostname": "dalston-gpu-nemo"},
             # Another shape sharing the prefix: keep.
             {
                 "nodeId": "n-other",
                 "hostname": "dalston-gpu-nemo-pyannote",
-                "online": False,
+                "connectedToControl": False,
+                "lastSeen": LONG_AGO,
             },
         ]
         proc, calls = run_join(
@@ -269,3 +387,98 @@ class TestJoinScript:
         assert "Tailscale API returned 401" in proc.stderr
         assert not any("-X DELETE" in c for c in calls)
         _up_call(calls)
+
+    def test_unparseable_device_list_warns_but_still_joins(self, run_join) -> None:
+        proc, calls = run_join(
+            gpu_key="tskey-client-abc", api_key="tskey-api-x", devices="<html>"
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "could not parse the Tailscale device list" in proc.stderr
+        assert not any("-X DELETE" in c for c in calls)
+        _up_call(calls)
+
+
+# ---------------------------------------------------------------------------
+# Launcher side: waiting for a peer and reconcile
+# ---------------------------------------------------------------------------
+
+
+def _peer(name: str, ip: str, online: bool = True) -> dict:
+    return {
+        "DNSName": f"{name}.tail1234.ts.net.",
+        "HostName": name,
+        "Online": online,
+        "TailscaleIPs": [ip],
+    }
+
+
+class TestWaitForPeer:
+    def test_true_once_peer_is_online(self, daws, monkeypatch) -> None:
+        host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
+        monkeypatch.setattr(
+            daws, "_tailscale_peers", lambda: {"k": _peer(host, "100.64.0.9")}
+        )
+        assert daws._wait_for_ts_peer(host, wait_seconds=5) is True
+
+    def test_false_when_tailscale_is_unavailable(self, daws, monkeypatch) -> None:
+        monkeypatch.setattr(daws, "_tailscale_peers", lambda: None)
+        assert daws._wait_for_ts_peer("dalston-gpu-x", wait_seconds=5) is False
+
+    def test_false_on_timeout_for_offline_peer(self, daws, monkeypatch) -> None:
+        host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
+        monkeypatch.setattr(
+            daws,
+            "_tailscale_peers",
+            lambda: {"k": _peer(host, "100.64.0.9", online=False)},
+        )
+        monkeypatch.setattr(daws.time, "sleep", lambda _s: None)
+        assert daws._wait_for_ts_peer(host, wait_seconds=0) is False
+
+
+class TestReconcile:
+    def _run(self, daws, monkeypatch, workers, peers):
+        st = types.SimpleNamespace(gpu_workers=workers, key_name="k")
+        saved, targets = [], []
+        monkeypatch.setattr(daws, "require_state", lambda: st)
+        monkeypatch.setattr(daws, "save_state", lambda s: saved.append(s))
+        monkeypatch.setattr(daws, "_tailscale_peers", lambda: peers)
+        monkeypatch.setattr(
+            daws,
+            "_write_gpu_prometheus_targets",
+            lambda ws, key_name="": targets.append(list(ws)),
+        )
+        daws.cmd_reconcile(types.SimpleNamespace())
+        return saved, targets
+
+    def test_unresolved_worker_gets_per_instance_name(self, daws, monkeypatch) -> None:
+        host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
+        workers = [{"name": "onnx", "hostname": "", "instance_id": INSTANCE_ID}]
+        saved, targets = self._run(
+            daws, monkeypatch, workers, {"k": _peer(host, "100.64.0.9")}
+        )
+        assert workers[0]["hostname"] == host
+        assert saved and targets
+
+    def test_resolved_workers_still_refresh_prometheus_targets(
+        self, daws, monkeypatch
+    ) -> None:
+        host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
+        workers = [{"name": "onnx", "hostname": host, "instance_id": INSTANCE_ID}]
+        saved, targets = self._run(
+            daws, monkeypatch, workers, {"k": _peer(host, "100.64.0.9")}
+        )
+        assert not saved
+        assert len(targets) == 1
+
+    def test_legacy_worker_resolves_from_fixed_name_peer(
+        self, daws, monkeypatch
+    ) -> None:
+        workers = [{"name": "onnx", "hostname": "", "instance_id": INSTANCE_ID}]
+        saved, targets = self._run(
+            daws,
+            monkeypatch,
+            workers,
+            {"k": _peer("dalston-gpu-onnx-1", "100.64.0.9")},
+        )
+        assert workers[0]["hostname"] == "dalston-gpu-onnx-1"
+        assert saved and targets

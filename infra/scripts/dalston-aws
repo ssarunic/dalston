@@ -1097,6 +1097,11 @@ def gpu_ts_hostname(worker_name: str, instance_id: str) -> str:
     return f"{gpu_ts_hostname_base(worker_name)}-{instance_id}"
 
 
+# Written by the join script when a GPU worker enrolled with the ephemeral
+# GPU credential; the unit's stop hook logs out only when it exists.
+GPU_TS_EPHEMERAL_MARKER = "/var/lib/dalston-tailscale-ephemeral"
+
+
 def _tailscale_cloud_init_block(hostname: str, *, gpu_worker: bool = False) -> str:
     """Return shell snippet that installs a Tailscale auto-join systemd service.
 
@@ -1110,26 +1115,45 @@ def _tailscale_cloud_init_block(hostname: str, *, gpu_worker: bool = False) -> s
     their EC2 instance ID. They join with the ephemeral GPU credential at
     `/dalston/gpu/tailscale-auth-key` (a Tailscale OAuth client secret or a
     tagged, ephemeral, pre-approved auth key) and log out when the instance
-    shuts down, which deletes an ephemeral node at once. Without the GPU
-    credential they fall back to the shared key, with a warning.
+    shuts down, which deletes an ephemeral node at once. Only when that
+    parameter does not exist do they fall back to the shared key, with a
+    warning; such a node keeps its session across shutdowns like before.
     """
     if gpu_worker:
         hostname_lines = f"""\
-INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+INSTANCE_ID=$(retry curl -sf --max-time 10 -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id) || INSTANCE_ID=""
+case "$INSTANCE_ID" in
+  i-*) ;;
+  *)
+    echo "ERROR: could not read the EC2 instance ID from IMDS" >&2
+    exit 1
+    ;;
+esac
 TS_BASE="{hostname}"
 TS_HOSTNAME="$TS_BASE-$INSTANCE_ID"
 """
         auth_lines = f"""\
-TS_UP_ARGS=()
-TS_AUTH_KEY=$(ssm_get "{SSM_GPU_TS_AUTH_KEY}")
+# --reset: a restarted worker may join with a different credential type than
+# last time; do not let `tailscale up` reject the changed flags.
+TS_UP_ARGS=(--reset)
+TS_EPHEMERAL=0
+EPHEMERAL_MARKER="${{DALSTON_TS_EPHEMERAL_MARKER:-{GPU_TS_EPHEMERAL_MARKER}}}"
+# Fall back to the shared key only when the GPU parameter does not exist.
+# Any other SSM failure stops the join: enrolling with the shared key would
+# silently drop the GPU tag and its access limits.
+TS_AUTH_KEY=$(ssm_get_strict "{SSM_GPU_TS_AUTH_KEY}") || exit 1
 if [ -n "$TS_AUTH_KEY" ]; then
   case "$TS_AUTH_KEY" in
     tskey-client-*)
       # OAuth client secret: mint an ephemeral, pre-approved, tagged node.
-      TS_AUTH_KEY="$TS_AUTH_KEY?ephemeral=true&preauthorized=true"
+      case "$TS_AUTH_KEY" in
+        *\\?*) ;;
+        *) TS_AUTH_KEY="$TS_AUTH_KEY?ephemeral=true&preauthorized=true" ;;
+      esac
       TS_UP_ARGS+=(--advertise-tags={GPU_TS_TAG})
       ;;
   esac
+  TS_EPHEMERAL=1
   echo "Joining as an ephemeral GPU node"
 else
   echo "WARNING: {SSM_GPU_TS_AUTH_KEY} is not set; joining with the shared" >&2
@@ -1138,6 +1162,33 @@ else
   TS_AUTH_KEY=$(ssm_get "{SSM_TS_AUTH_KEY}")
 fi
 """
+        joined_lines = """\
+  # Tell the stop hook whether this node is ephemeral (log out) or a
+  # shared-key fallback (keep the session for the next boot).
+  if [ "$TS_EPHEMERAL" = "1" ]; then
+    touch "$EPHEMERAL_MARKER"
+  else
+    rm -f "$EPHEMERAL_MARKER"
+  fi
+"""
+        # Log out on shutdown: for an ephemeral node this deletes it from the
+        # tailnet immediately, so a stopped or terminated worker never lingers
+        # as "online". Unit stop order runs this after dalston-gpu.service
+        # (ordered After= this unit) has removed the engine containers.
+        stop_lines = f"""\
+ExecStop=-/bin/sh -c 'if [ -f {GPU_TS_EPHEMERAL_MARKER} ]; then /usr/bin/tailscale logout; fi'
+TimeoutStopSec=30
+"""
+        # Start through systemd, not by calling the script, so the unit is
+        # active and its ExecStop runs at shutdown on this first boot too.
+        # Most spot workers never boot a second time. The script's output
+        # goes to the journal, so copy it into the user-data log as well.
+        first_run = """\
+if ! systemctl start dalston-tailscale.service; then
+  journalctl -u dalston-tailscale.service --no-pager -n 100 || true
+  exit 1
+fi
+journalctl -u dalston-tailscale.service --no-pager -n 100 || true"""
     else:
         hostname_lines = f"""\
 TS_BASE="{hostname}"
@@ -1147,21 +1198,7 @@ TS_HOSTNAME="$TS_BASE"
 TS_UP_ARGS=()
 TS_AUTH_KEY=$(ssm_get "{SSM_TS_AUTH_KEY}")
 """
-
-    if gpu_worker:
-        # Log out on shutdown: for an ephemeral node this deletes it from the
-        # tailnet immediately, so a stopped or terminated worker never lingers
-        # as "online". Unit stop order runs this after dalston-gpu.service
-        # (ordered After= this unit) has removed the engine containers.
-        stop_lines = """\
-ExecStop=-/usr/bin/tailscale logout
-TimeoutStopSec=30
-"""
-        # Start through systemd, not by calling the script, so the unit is
-        # active and its ExecStop runs at shutdown on this first boot too.
-        # Most spot workers never boot a second time.
-        first_run = "systemctl start dalston-tailscale.service"
-    else:
+        joined_lines = ""
         stop_lines = ""
         first_run = "/usr/local/bin/dalston-tailscale-join.sh"
 
@@ -1188,23 +1225,62 @@ if tailscale status --json 2>/dev/null | python3 -c "import sys,json; sys.exit(0
   exit 0
 fi
 
+RETRY_SLEEP="${{DALSTON_TS_RETRY_SLEEP:-5}}"
+
+# Run a command up to 5 times; boot-time network and AWS calls can blip.
+retry() {{
+  local _attempt
+  for _attempt in 1 2 3 4 5; do
+    "$@" && return 0
+    sleep "$RETRY_SLEEP"
+  done
+  return 1
+}}
+
 # Region via IMDS v2 (works on both Amazon Linux and Ubuntu)
 IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
 REGION=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/placement/region)
 {hostname_lines}
+# Optional parameter: prints nothing on any failure.
 ssm_get() {{
   aws ssm get-parameter --name "$1" --with-decryption \\
     --query "Parameter.Value" --output text --region "$REGION" 2>/dev/null || true
 }}
 
-# Remove offline Tailscale nodes left by earlier instances under this name:
-# the exact name (fixed-name hosts, and GPU workers from before per-instance
-# names) or the name plus an instance ID. Fails loudly, never fatally: an
-# expired API key must not stop the join.
+# Prints the value, or nothing when the parameter does not exist. Fails on
+# any other error (access denied, throttling, outage) after retries.
+ssm_get_strict() {{
+  local err out _attempt
+  err=$(mktemp)
+  for _attempt in 1 2 3 4 5; do
+    if out=$(aws ssm get-parameter --name "$1" --with-decryption \\
+      --query "Parameter.Value" --output text --region "$REGION" 2>"$err"); then
+      rm -f "$err"
+      printf '%s\\n' "$out"
+      return 0
+    fi
+    if grep -q ParameterNotFound "$err"; then
+      rm -f "$err"
+      return 0
+    fi
+    sleep "$RETRY_SLEEP"
+  done
+  echo "ERROR: could not read $1 from SSM:" >&2
+  cat "$err" >&2
+  rm -f "$err"
+  return 1
+}}
+
+# Remove Tailscale nodes left by earlier instances under this name: the
+# exact name (fixed-name hosts, and GPU workers from before per-instance
+# names) or the name plus an instance ID. A node is removed only when the
+# API reports connectedToControl=false and it was last seen more than 15
+# minutes ago, so a live or briefly disconnected node is never deleted.
+# Fails loudly, never fatally: an expired API key must not stop the join.
 cleanup_stale_nodes() {{
-  local devices code
+  local devices code stale node_id name
   devices=$(mktemp)
-  code=$(curl -sS -o "$devices" -w '%{{http_code}}' \\
+  code=$(curl -sS --max-time 30 -o "$devices" -w '%{{http_code}}' \\
     -H "Authorization: Bearer $1" \\
     "https://api.tailscale.com/api/v2/tailnet/-/devices") || code="unreachable"
   if [ "$code" != "200" ]; then
@@ -1213,22 +1289,38 @@ cleanup_stale_nodes() {{
     rm -f "$devices"
     return 0
   fi
-  TS_BASE="$TS_BASE" python3 -c "
+  if ! stale=$(TS_BASE="$TS_BASE" python3 -c "
 import json, os, sys
+from datetime import datetime, timedelta, timezone
 base = os.environ['TS_BASE']
+cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
 for d in json.load(open(sys.argv[1])).get('devices', []):
     name = d.get('hostname', '')
-    if (name == base or name.startswith(base + '-i-')) and not d.get('online', False):
+    if not (name == base or name.startswith(base + '-i-')):
+        continue
+    if d.get('connectedToControl') is not False:
+        continue
+    try:
+        seen = datetime.fromisoformat(d['lastSeen'].replace('Z', '+00:00'))
+    except (KeyError, AttributeError, ValueError):
+        continue
+    if seen < cutoff:
         print(d['nodeId'], name)
-" "$devices" | while read -r node_id name; do
-    if curl -sS -f -o /dev/null -X DELETE -H "Authorization: Bearer $1" \\
+" "$devices"); then
+    echo "WARNING: could not parse the Tailscale device list; stale-node cleanup skipped." >&2
+    rm -f "$devices"
+    return 0
+  fi
+  rm -f "$devices"
+  while read -r node_id name; do
+    [ -n "$node_id" ] || continue
+    if curl -sS -f --max-time 30 -o /dev/null -X DELETE -H "Authorization: Bearer $1" \\
       "https://api.tailscale.com/api/v2/device/$node_id"; then
       echo "Removed stale Tailscale node: $node_id ($name)"
     else
       echo "WARNING: could not remove stale Tailscale node $node_id ($name)" >&2
     fi
-  done
-  rm -f "$devices"
+  done <<< "$stale"
 }}
 
 TS_API_KEY=$(ssm_get "{SSM_TS_API_KEY}")
@@ -1238,8 +1330,8 @@ fi
 
 {auth_lines}
 if [ -n "$TS_AUTH_KEY" ]; then
-  tailscale up --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
-  echo "Tailscale joined as $TS_HOSTNAME"
+  retry tailscale up --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
+{joined_lines}  echo "Tailscale joined as $TS_HOSTNAME"
 else
   echo "WARNING: No Tailscale auth key in SSM. Run 'sudo tailscale up' manually."
 fi
@@ -1257,6 +1349,7 @@ Wants=network-online.target tailscaled.service
 Type=oneshot
 ExecStart=/usr/local/bin/dalston-tailscale-join.sh
 RemainAfterExit=true
+TimeoutStartSec=600
 {stop_lines}
 [Install]
 WantedBy=multi-user.target
@@ -5486,9 +5579,13 @@ def _wait_for_ts_peer(hostname: str, wait_seconds: int = 300) -> bool:
     Tailscale is unavailable on the operator host."""
     deadline = time.monotonic() + wait_seconds
     while time.monotonic() < deadline:
-        if _tailscale_peers() is None:
+        peers = _tailscale_peers()
+        if peers is None:
             return False
-        if _resolve_tailscale_ip(hostname):
+        if any(
+            _peer_shortname(peer) == hostname and peer.get("Online")
+            for peer in peers.values()
+        ):
             return True
         time.sleep(5)
     return False
