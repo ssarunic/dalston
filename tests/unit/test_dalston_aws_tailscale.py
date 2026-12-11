@@ -103,6 +103,28 @@ class TestCloudInitBlock:
         assert "tailscale logout" not in ud
         assert "/dalston/gpu/tailscale-auth-key" not in ud
 
+    @pytest.mark.parametrize("marker_exists", [True, False])
+    def test_stop_hook_logs_out_only_with_marker(
+        self, daws, marker_exists, tmp_path
+    ) -> None:
+        if shutil.which("sh") is None:
+            pytest.skip("sh not available")
+        block = daws._tailscale_cloud_init_block("dalston-gpu-onnx", gpu_worker=True)
+        line = next(ln for ln in block.splitlines() if ln.startswith("ExecStop="))
+        snippet = line.split("-c '", 1)[1].rsplit("'", 1)[0]
+        marker = tmp_path / "marker"
+        called = tmp_path / "logged-out"
+        fake = tmp_path / "tailscale"
+        fake.write_text(f"#!/bin/sh\ntouch {called}\n")
+        fake.chmod(0o755)
+        if marker_exists:
+            marker.write_text("")
+        snippet = snippet.replace(daws.GPU_TS_EPHEMERAL_MARKER, str(marker)).replace(
+            "/usr/bin/tailscale", str(fake)
+        )
+        subprocess.run(["sh", "-c", snippet], check=True)
+        assert called.exists() is marker_exists
+
     @pytest.mark.parametrize("gpu_worker", [True, False])
     def test_rendered_block_is_valid_bash(self, daws, gpu_worker, tmp_path) -> None:
         if shutil.which("bash") is None:
@@ -169,7 +191,8 @@ echo "$value"
 
 TAILSCALE_STUB = r"""#!/bin/bash
 echo "tailscale $*" >> "$STUB_LOG"
-[ "$1" = "status" ] && exit "${STUB_STATUS_RC:-1}"
+[ "$1" = "status" ] && exit 1
+[ "$1" = "up" ] && exit "${STUB_UP_RC:-0}"
 exit 0
 """
 
@@ -206,6 +229,7 @@ def run_join(daws, tmp_path):
         api_code: str = "200",
         instance_id: str = INSTANCE_ID,
         already_running: bool = False,
+        up_rc: str = "0",
     ) -> tuple[subprocess.CompletedProcess, list[str]]:
         for name, body in (
             ("curl", CURL_STUB),
@@ -237,6 +261,7 @@ def run_join(daws, tmp_path):
             "STUB_DEVICES": devices_body,
             "STUB_API_CODE": api_code,
             "DALSTON_TS_RETRY_SLEEP": "0",
+            "STUB_UP_RC": up_rc,
             "DALSTON_TS_EPHEMERAL_MARKER": str(marker),
         }
         proc = subprocess.run(
@@ -259,25 +284,34 @@ class TestJoinScript:
         proc, calls = run_join(gpu_key="tskey-client-abc")
         assert proc.returncode == 0, proc.stderr
         assert _up_call(calls) == (
-            "tailscale up "
+            "tailscale up --timeout=60s "
             "--authkey=tskey-client-abc?ephemeral=true&preauthorized=true "
             f"--hostname=dalston-gpu-nemo-pyannote-{INSTANCE_ID} "
             "--reset --advertise-tags=tag:dalston-gpu"
         )
         assert run_join.marker.exists()
 
-    def test_oauth_secret_with_parameters_is_not_double_suffixed(
+    def test_oauth_secret_options_are_replaced_with_required_ones(
         self, run_join
     ) -> None:
-        proc, calls = run_join(gpu_key="tskey-client-abc?ephemeral=true")
+        proc, calls = run_join(gpu_key="tskey-client-abc?ephemeral=false")
         assert proc.returncode == 0, proc.stderr
-        assert "--authkey=tskey-client-abc?ephemeral=true " in _up_call(calls)
+        assert (
+            "--authkey=tskey-client-abc?ephemeral=true&preauthorized=true "
+            in _up_call(calls)
+        )
+
+    def test_failed_join_exits_nonzero_and_leaves_no_marker(self, run_join) -> None:
+        proc, calls = run_join(gpu_key="tskey-client-abc", up_rc="1")
+        assert proc.returncode != 0
+        assert len([c for c in calls if c.startswith("tailscale up ")]) == 5
+        assert not run_join.marker.exists()
 
     def test_tagged_auth_key_is_used_as_is(self, run_join) -> None:
         proc, calls = run_join(gpu_key="tskey-auth-gpu")
         assert proc.returncode == 0, proc.stderr
         assert _up_call(calls) == (
-            "tailscale up --authkey=tskey-auth-gpu "
+            "tailscale up --timeout=60s --authkey=tskey-auth-gpu "
             f"--hostname=dalston-gpu-nemo-pyannote-{INSTANCE_ID} --reset"
         )
         assert run_join.marker.exists()
@@ -314,7 +348,7 @@ class TestJoinScript:
         proc, calls = run_join(gpu_worker=False, base="dalston-control-plane")
         assert proc.returncode == 0, proc.stderr
         assert _up_call(calls) == (
-            "tailscale up --authkey=tskey-auth-shared --hostname=dalston-control-plane"
+            "tailscale up --timeout=60s --authkey=tskey-auth-shared --hostname=dalston-control-plane"
         )
         assert not run_join.marker.exists()
 
@@ -449,13 +483,18 @@ class TestWaitForPeer:
 
     def test_false_on_timeout_for_offline_peer(self, daws, monkeypatch) -> None:
         host = daws.gpu_ts_hostname("onnx", INSTANCE_ID)
-        monkeypatch.setattr(
-            daws,
-            "_tailscale_peers",
-            lambda: {"k": _peer(host, "100.64.0.9", online=False)},
-        )
+        polls = []
+
+        def peers():
+            polls.append(1)
+            return {"k": _peer(host, "100.64.0.9", online=False)}
+
+        clock = iter([0.0, 0.0, 10.0])
+        monkeypatch.setattr(daws, "_tailscale_peers", peers)
+        monkeypatch.setattr(daws.time, "monotonic", lambda: next(clock))
         monkeypatch.setattr(daws.time, "sleep", lambda _s: None)
-        assert daws._wait_for_ts_peer(host, wait_seconds=0) is False
+        assert daws._wait_for_ts_peer(host, wait_seconds=5) is False
+        assert polls == [1]
 
 
 class TestReconcile:

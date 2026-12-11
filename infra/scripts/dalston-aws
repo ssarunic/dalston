@@ -1146,10 +1146,10 @@ if [ -n "$TS_AUTH_KEY" ]; then
   case "$TS_AUTH_KEY" in
     tskey-client-*)
       # OAuth client secret: mint an ephemeral, pre-approved, tagged node.
-      case "$TS_AUTH_KEY" in
-        *\\?*) ;;
-        *) TS_AUTH_KEY="$TS_AUTH_KEY?ephemeral=true&preauthorized=true" ;;
-      esac
+      # Any options stored with the secret are replaced, so the node is
+      # always ephemeral (the stop hook relies on it) and never waits for
+      # manual device approval.
+      TS_AUTH_KEY="${{TS_AUTH_KEY%%\\?*}}?ephemeral=true&preauthorized=true"
       TS_UP_ARGS+=(--advertise-tags={GPU_TS_TAG})
       ;;
   esac
@@ -1183,10 +1183,12 @@ TimeoutStopSec=30
         # active and its ExecStop runs at shutdown on this first boot too.
         # Most spot workers never boot a second time. The script's output
         # goes to the journal, so copy it into the user-data log as well.
+        # A failed join does not abort the bootstrap: the rest of it installs
+        # the dead-man switch, which terminates a worker that cannot reach
+        # the control plane instead of leaving it running and billing.
         first_run = """\
 if ! systemctl start dalston-tailscale.service; then
-  journalctl -u dalston-tailscale.service --no-pager -n 100 || true
-  exit 1
+  echo "ERROR: Tailscale join failed; continuing so the dead-man switch is installed." >&2
 fi
 journalctl -u dalston-tailscale.service --no-pager -n 100 || true"""
     else:
@@ -1238,8 +1240,8 @@ retry() {{
 }}
 
 # Region via IMDS v2 (works on both Amazon Linux and Ubuntu)
-IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
-REGION=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/placement/region)
+IMDS_TOKEN=$(retry curl -sf --max-time 10 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 600")
+REGION=$(retry curl -sf --max-time 10 -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/placement/region)
 {hostname_lines}
 # Optional parameter: prints nothing on any failure.
 ssm_get() {{
@@ -1339,7 +1341,7 @@ fi
 
 {auth_lines}
 if [ -n "$TS_AUTH_KEY" ]; then
-  retry tailscale up --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
+  retry tailscale up --timeout=60s --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
 {joined_lines}  echo "Tailscale joined as $TS_HOSTNAME"
 else
   echo "WARNING: No Tailscale auth key in SSM. Run 'sudo tailscale up' manually."
