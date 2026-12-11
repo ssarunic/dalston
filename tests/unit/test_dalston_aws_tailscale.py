@@ -189,8 +189,18 @@ fi
 echo "$value"
 """
 
+# Logs `up` with the key file's content in place of `--auth-key=file:...`,
+# so tests can assert on the key used; the raw argv goes to $STUB_LOG.argv.
 TAILSCALE_STUB = r"""#!/bin/bash
-echo "tailscale $*" >> "$STUB_LOG"
+echo "tailscale $*" >> "$STUB_LOG.argv"
+line="tailscale"
+for a in "$@"; do
+  case "$a" in
+    --auth-key=file:*) a="--authkey=$(cat "${a#--auth-key=file:}")" ;;
+  esac
+  line="$line $a"
+done
+echo "$line" >> "$STUB_LOG"
 [ "$1" = "status" ] && exit 1
 [ "$1" = "up" ] && exit "${STUB_UP_RC:-0}"
 exit 0
@@ -306,6 +316,17 @@ class TestJoinScript:
         assert proc.returncode != 0
         assert len([c for c in calls if c.startswith("tailscale up ")]) == 5
         assert not run_join.marker.exists()
+
+    def test_key_is_passed_by_file_not_on_the_command_line(
+        self, run_join, tmp_path
+    ) -> None:
+        proc, _calls = run_join(gpu_key="tskey-client-abc")
+        assert proc.returncode == 0, proc.stderr
+        argv = (tmp_path / "calls.log.argv").read_text()
+        assert "--auth-key=file:" in argv
+        assert "tskey-client-abc" not in argv
+        key_file = argv.split("--auth-key=file:", 1)[1].split()[0]
+        assert not Path(key_file).exists()
 
     def test_tagged_auth_key_is_used_as_is(self, run_join) -> None:
         proc, calls = run_join(gpu_key="tskey-auth-gpu")

@@ -1324,7 +1324,13 @@ fi
 
 {auth_lines}
 if [ -n "$TS_AUTH_KEY" ]; then
-  retry tailscale up --timeout=60s --authkey="$TS_AUTH_KEY" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
+  # Hand the key over in a root-only file, not on the command line, where
+  # any local process could read it from /proc while the join runs.
+  TS_KEY_FILE=$(mktemp)
+  trap 'rm -f "$TS_KEY_FILE"' EXIT
+  chmod 600 "$TS_KEY_FILE"
+  printf '%s' "$TS_AUTH_KEY" > "$TS_KEY_FILE"
+  retry tailscale up --timeout=60s --auth-key="file:$TS_KEY_FILE" --hostname="$TS_HOSTNAME" ${{TS_UP_ARGS[@]+"${{TS_UP_ARGS[@]}}"}}
 {joined_lines}  echo "Tailscale joined as $TS_HOSTNAME"
 else
   echo "WARNING: No Tailscale auth key in SSM. Run 'sudo tailscale up' manually."
