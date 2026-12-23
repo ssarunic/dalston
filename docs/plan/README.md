@@ -16,7 +16,7 @@ Within each slice, we follow a **skeleton → stub → capability** pattern:
 
 | Status | Milestones |
 | --- | --- |
-| Completed | 62 |
+| Completed | 63 |
 | In Progress | 13 |
 | Not Started | 35 |
 | Rolled Back | 1 |
@@ -126,6 +126,7 @@ status, and `make docs-check` fails if a table and a file disagree.
 | [M107](milestones/M107-release-pipeline-v0-2.md) | Release Pipeline and v0.2 | Package the lite engine and catalog in the wheel, publish to PyPI and GHCR from a tag, gate releases on the smoke test | 5-7 | In Progress |
 | [M108](milestones/M108-short-model-names.md) | Short Model Names | `aliases` in model YAML, one resolver for REST, WebSocket and CLI, tier names `fast`/`balanced`/`accurate`, Whisper large-v3-turbo | 4-5 | Completed |
 | [M109](milestones/M109-mcp-server.md) | MCP Server | Seven tools over stdio wrapping the gateway API, zero-config local start, path allow-list, agent guide | 4-5 | Completed |
+| [M110](milestones/M110-benchmark-harness.md) | Benchmark Harness | `dalston bench`: measured WER and RTF per model on LibriSpeech, result files and a published table | 3-4 | Completed |
 
 ## Model Management Milestones
 

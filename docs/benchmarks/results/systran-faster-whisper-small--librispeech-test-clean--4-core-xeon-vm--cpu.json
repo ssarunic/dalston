@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "requested_model": "whisper-small",
+  "model": "Systran/faster-whisper-small",
+  "samples": 200,
+  "audio_seconds": 1818.53,
+  "processing_seconds": 972.74,
+  "wer": 0.02568,
+  "errors": {
+    "substitutions": 95,
+    "deletions": 11,
+    "insertions": 13,
+    "reference_words": 4634
+  },
+  "rtf": 0.5349,
+  "rtf_median": 0.6217,
+  "rtf_p90": 1.4364,
+  "normalizer": "basic-en-v1",
+  "short_name": "whisper-small",
+  "dataset": {
+    "name": "librispeech-test-clean",
+    "source": "openslr/librispeech_asr",
+    "license": "CC BY 4.0",
+    "subset": "first 200 by id"
+  },
+  "label": "4-core-xeon-vm",
+  "device": "cpu",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "ram_gb": 15.7,
+    "os": "Linux x86_64"
+  },
+  "language": "en",
+  "date": "2026-12-23",
+  "cli_version": "0.2.0"
+}

@@ -30,6 +30,8 @@ dependencies = [
 # The local server: `dalston transcribe` starts it on first use.
 # Plain `dalston-cli` stays a thin client for a remote server.
 local = ["dalston[lite]~=0.2.0"]
+# `dalston bench`: downloads the benchmark dataset from Hugging Face.
+bench = ["pyarrow>=15", "huggingface-hub>=0.23"]
 dev = [
     "pytest>=9.0.3",  # CVE-2025-71176: vulnerable tmpdir handling
     "pytest-asyncio>=0.23",

@@ -21,6 +21,10 @@ First release you can install without cloning the repository.
   `server_status`). It starts the local server on first use, reads only from
   allowed directories, hands back a job id for long recordings and pages long
   transcripts. See `docs/guides/25-using-with-ai-agents.md`.
+- `dalston bench`: measures word error rate and speed of any model on
+  LibriSpeech test-clean or your own recordings, through the API of a local
+  or remote server. Results are published in `docs/benchmarks/`.
+- SDK: jobs report the `model` used and `audio_duration_seconds`.
 - SDK: `pull_model()` on both clients; models report `status`, `size_bytes`
   and `download_progress`.
 - `dalston pull <name>` as a short form of `dalston models pull <name>`.
