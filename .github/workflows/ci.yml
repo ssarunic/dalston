@@ -135,7 +135,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Cache model download
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
           key: hf-${{ runner.os }}-${{ env.SMOKE_MODEL }}
