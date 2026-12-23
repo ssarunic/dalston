@@ -28,7 +28,9 @@ RECENT_JOBS = 16
 #: The single-process local server transcribes inside the submit request and
 #: answers only when it is done, so that request can run as long as the
 #: recording takes. Generous on purpose; the tool call itself returns sooner.
-REQUEST_TIMEOUT_SECONDS = 6 * 3600.0
+#: Only submissions get this; every other request uses REQUEST_TIMEOUT_SECONDS.
+SUBMIT_TIMEOUT_SECONDS = 6 * 3600.0
+REQUEST_TIMEOUT_SECONDS = 60.0
 
 #: Prefix of the ids handed out for submissions the server has not answered.
 PENDING_PREFIX = "pending-"
@@ -54,6 +56,8 @@ class Runtime:
     ) -> None:
         self.config = config
         self._client = client
+        # An injected client (tests) serves both kinds of request.
+        self._submit_client = client
         self._ensure = ensure
         self._lock = asyncio.Lock()
         self._recent: OrderedDict[str, Job] = OrderedDict()
@@ -79,6 +83,17 @@ class Runtime:
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
         return self._client
+
+    async def submit_client(self) -> AsyncDalston:
+        """Like `client`, for the one request that may run for hours."""
+        await self.client()
+        if self._submit_client is None:
+            self._submit_client = AsyncDalston(
+                base_url=self.config.server_url,
+                api_key=self.config.api_key,
+                timeout=SUBMIT_TIMEOUT_SECONDS,
+            )
+        return self._submit_client
 
     async def submit(
         self, request: Coroutine[Any, Any, Job], budget: float

@@ -297,6 +297,25 @@ class TestTranscribe:
             )
         assert result.is_error and "Cannot decode audio" in _text(result)
 
+    async def test_stalled_status_request_does_not_outlast_the_wait(
+        self, gateway, audio
+    ) -> None:
+        gateway.submit = _job(status="running")
+
+        async def stalled(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET" and JOB_ID in request.url.path:
+                await asyncio.sleep(30)
+            return gateway.handler(request)
+
+        async with Client(_server(gateway, audio.parent, handler=stalled)) as client:
+            started = time.monotonic()
+            result = await client.call_tool(
+                "transcribe", {"source": str(audio), "wait_seconds": 2}
+            )
+        assert time.monotonic() - started < 6
+        assert not result.is_error
+        assert f'get_job(job_id="{JOB_ID}", wait_seconds=60)' in _text(result)
+
     async def test_wait_reports_progress_then_finishes(self, gateway, audio) -> None:
         gateway.submit = _job("pending")
         gateway.jobs = [_job("running", progress=50), _job()]

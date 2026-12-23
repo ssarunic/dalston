@@ -19,6 +19,7 @@ Output = Literal["text", "segments", "srt"]
 
 _FINISHED = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
 _POLL_SECONDS = 1.0
+_STATUS_GRACE_SECONDS = 2.0
 
 
 def register(server: MCPServer, runtime: Runtime) -> None:
@@ -70,7 +71,7 @@ def register(server: MCPServer, runtime: Runtime) -> None:
         transcript is cut at a segment boundary and says how to fetch the rest
         with get_transcript.
         """
-        client = await runtime.client()
+        client = await runtime.submit_client()
 
         file_path = None
         if not is_url(source):
@@ -279,14 +280,24 @@ def _pending_line(pending_id: str | None) -> str:
 async def _wait(
     runtime: Runtime, ctx: Context, job_id: str, budget: float, job: Job
 ) -> Job:
-    """Poll until the job finishes or the budget runs out. Never open-ended."""
+    """Poll until the job finishes or the budget runs out. Never open-ended.
+
+    A status request that outlasts the budget (plus a short grace) is abandoned
+    and the last known state returned, so a stalled server cannot hold the
+    tool call open.
+    """
     deadline = time.monotonic() + budget
     while job.status not in _FINISHED and time.monotonic() < deadline:
         await ctx.report_progress(
             float(job.progress or 0), 100.0, job.current_stage or job.status.value
         )
         await asyncio.sleep(min(_POLL_SECONDS, max(0.0, deadline - time.monotonic())))
-        job = await runtime.get_job(job_id)
+        # The last poll lands on the deadline; it still gets a moment to answer.
+        allowed = max(deadline - time.monotonic(), _STATUS_GRACE_SECONDS)
+        try:
+            job = await asyncio.wait_for(runtime.get_job(job_id), timeout=allowed)
+        except TimeoutError:
+            break
     return runtime.remember(job)
 
 
