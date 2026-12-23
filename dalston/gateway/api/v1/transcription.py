@@ -580,7 +580,13 @@ async def create_transcription(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         real_transcribe = settings.lite_transcribe_backend == "real"
-        missing = check_prerequisites(cap.profile, real_transcribe=real_transcribe)
+        # The engine's packages are only checked here when the engine runs
+        # in this interpreter. With DALSTON_LITE_VENV_PYTHON set they live
+        # in another environment that this process cannot inspect.
+        missing = check_prerequisites(
+            cap.profile,
+            real_transcribe=real_transcribe and not settings.lite_venv_python,
+        )
         if missing:
             raise HTTPException(
                 status_code=422,
