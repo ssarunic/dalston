@@ -20,6 +20,8 @@ Output = Literal["text", "segments", "srt"]
 _FINISHED = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
 _POLL_SECONDS = 1.0
 _STATUS_GRACE_SECONDS = 2.0
+#: Least time a first status lookup gets, whatever the wait asked for.
+_LOOKUP_SECONDS = 10.0
 
 
 def register(server: MCPServer, runtime: Runtime) -> None:
@@ -150,11 +152,23 @@ def register(server: MCPServer, runtime: Runtime) -> None:
                 if collected is None:
                     return _pending_line(job_id)
                 return _describe(runtime, runtime.remember(collected), output)
-            job = await runtime.get_job(job_id)
-            if wait_seconds > 0:
-                job = await _wait(
-                    runtime, ctx, job_id, runtime.config.clamp_wait(wait_seconds), job
+            # The first lookup counts against the wait too. With no state to
+            # fall back on, a server that does not answer in time gets a plain
+            # "ask again" rather than a minute-long hang and an error.
+            budget = runtime.config.clamp_wait(wait_seconds)
+            started = time.monotonic()
+            allowed = max(float(budget), _LOOKUP_SECONDS)
+            try:
+                job = await asyncio.wait_for(runtime.get_job(job_id), timeout=allowed)
+            except TimeoutError:
+                return (
+                    f"The server did not answer a status request for job {job_id} "
+                    f"within {allowed:.0f} seconds; it may be busy. Call "
+                    f'get_job(job_id="{job_id}", wait_seconds=60) to try again.'
                 )
+            remaining = budget - (time.monotonic() - started)
+            if remaining > 0:
+                job = await _wait(runtime, ctx, job_id, remaining, job)
             return _describe(runtime, job, output)
         except GATEWAY_ERRORS as exc:
             raise runtime.error(exc) from exc

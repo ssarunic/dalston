@@ -316,6 +316,25 @@ class TestTranscribe:
         assert not result.is_error
         assert f'get_job(job_id="{JOB_ID}", wait_seconds=60)' in _text(result)
 
+    async def test_get_job_first_lookup_is_bounded(
+        self, gateway, audio, monkeypatch
+    ) -> None:
+        from dalston_mcp.tools import transcribe as transcribe_tools
+
+        monkeypatch.setattr(transcribe_tools, "_LOOKUP_SECONDS", 1.0)
+
+        async def stalled(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET" and JOB_ID in request.url.path:
+                await asyncio.sleep(30)
+            return gateway.handler(request)
+
+        async with Client(_server(gateway, audio.parent, handler=stalled)) as client:
+            started = time.monotonic()
+            result = await client.call_tool("get_job", {"job_id": JOB_ID})
+        assert time.monotonic() - started < 5
+        assert not result.is_error
+        assert f'get_job(job_id="{JOB_ID}", wait_seconds=60)' in _text(result)
+
     async def test_wait_reports_progress_then_finishes(self, gateway, audio) -> None:
         gateway.submit = _job("pending")
         gateway.jobs = [_job("running", progress=50), _job()]
