@@ -115,7 +115,7 @@ RTF is total processing time over total audio time. Median and 90th-percentile p
 
 **Deliverables:**
 
-One JSON file per model, dataset and hardware label, holding the scores, the subset used, the hardware, the device, the date and the normaliser name. `dalston bench report --page` regenerates the table between two markers in the page; `--check` fails if the page is stale.
+One JSON file per model, dataset, hardware label and device, holding the scores, the subset used, the hardware, the device, the date and the normaliser name. `dalston bench report --page` regenerates the table between two markers in the page; `--check` fails if the page is stale.
 
 A required `--label` names the machine. Results from different machines are never mixed in one table.
 

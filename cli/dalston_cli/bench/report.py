@@ -59,7 +59,18 @@ def slug(text: str) -> str:
 
 
 def write_result(directory: Path, result: dict[str, Any]) -> Path:
-    name = f"{slug(result['model'])}--{slug(result['dataset']['name'])}--{slug(result['label'])}.json"
+    # Everything that tells two measurements apart is in the name, so a run on
+    # another dataset, machine or device never overwrites an earlier one.
+    name = "--".join(
+        slug(part)
+        for part in (
+            result["model"],
+            result["dataset"]["name"],
+            result["label"],
+            result["device"],
+        )
+    )
+    name = f"{name}.json"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -74,24 +85,24 @@ def load_results(directory: Path) -> list[dict[str, Any]]:
 
 
 def render_table(results: list[dict[str, Any]]) -> str:
-    """Markdown table, grouped by dataset and hardware, most accurate first."""
+    """Markdown table per dataset, machine and device, most accurate first."""
     if not results:
         return "_No results yet._"
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for result in results:
-        key = (result["dataset"]["name"], result["label"])
+        key = (result["dataset"]["name"], result["label"], result["device"])
         groups.setdefault(key, []).append(result)
 
     parts = []
-    for (dataset, label), rows in sorted(groups.items()):
+    for (dataset, label, device), rows in sorted(groups.items()):
         first = rows[0]
         hardware = first["hardware"]
         described = hardware.get("description") or (
             f"{hardware.get('cpu')}, {hardware.get('cores')} cores, "
             f"{hardware.get('ram_gb')} GB RAM, {hardware.get('os')}"
         )
-        parts.append(f"### {dataset} on {label}\n")
-        parts.append(f"{described}. Device: {first['device']}.\n")
+        parts.append(f"### {dataset} on {label} ({device})\n")
+        parts.append(f"{described}. Device: {device}.\n")
         parts.append(
             "| Model | Short name | WER | RTF | Speed | Utterances | Audio | Date |"
         )

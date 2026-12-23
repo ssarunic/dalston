@@ -218,7 +218,7 @@ class TestReport:
                 _result("org/gpu", 0.03, 0.01, label="gpu-box"),
             ]
         )
-        assert table.index("on box") < table.index("on gpu-box")
+        assert table.index("on box (cpu)") < table.index("on gpu-box (cpu)")
         assert table.index("org/large") < table.index("org/small")
         assert (
             "| `org/large` | `large` | 2.00% | 2.000 | 0.5x | 200 | 25.0 min |" in table
@@ -230,8 +230,21 @@ class TestReport:
 
     def test_result_files_round_trip(self, tmp_path) -> None:
         path = report.write_result(tmp_path, _result("Org/Model.v3", 0.1, 1.0))
-        assert path.name == "org-model-v3--librispeech-test-clean--box.json"
+        assert path.name == "org-model-v3--librispeech-test-clean--box--cpu.json"
         assert report.load_results(tmp_path)[0]["model"] == "Org/Model.v3"
+
+    def test_devices_on_one_machine_are_kept_apart(self, tmp_path) -> None:
+        cpu = _result("org/model", 0.05, 0.5)
+        gpu = _result("org/model", 0.05, 0.02) | {"device": "cuda"}
+        assert report.write_result(tmp_path, cpu) != report.write_result(tmp_path, gpu)
+        assert len(report.load_results(tmp_path)) == 2
+
+        table = report.render_table([cpu, gpu])
+        cpu_part, gpu_part = table.split("### ")[1:]
+        assert cpu_part.startswith("librispeech-test-clean on box (cpu)")
+        assert "Device: cpu." in cpu_part and "| 0.500 |" in cpu_part
+        assert gpu_part.startswith("librispeech-test-clean on box (cuda)")
+        assert "Device: cuda." in gpu_part and "| 0.020 |" in gpu_part
 
     def test_update_page_replaces_only_the_generated_block(self, tmp_path) -> None:
         page = tmp_path / "README.md"
