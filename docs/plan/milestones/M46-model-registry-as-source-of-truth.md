@@ -6,7 +6,7 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M40 (Model Registry & HuggingFace Integration) |
 | **Deliverable** | Auto-seeding on startup, user enrichment API, orchestrator DB integration |
-| **Status** | Planned |
+| **Status** | Not Started |
 
 ## Problem Statement
 

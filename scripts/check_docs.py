@@ -312,6 +312,62 @@ def check_cloud_pricing(files: Iterable[Path]) -> list[str]:
     return errors
 
 
+MILESTONE_STATUSES = ("Not Started", "In Progress", "Completed", "Rolled Back")
+_MILESTONE_DIR = ROOT / "docs" / "plan" / "milestones"
+_MILESTONE_INDEX = ROOT / "docs" / "plan" / "README.md"
+_STATUS_TABLE_ROW = re.compile(r"^\|\s*\*\*Status\*\*\s*\|(.*)\|\s*$")
+_STATUS_LINE = re.compile(r"^\*\*Status:\*\*\s*(.+?)\s*$")
+_INDEX_ROW = re.compile(
+    r"^\| \[[^\]]+\]\(milestones/([^)]+)\) \|.*\|\s*([^|]+?)\s*\|\s*$"
+)
+
+
+def milestone_status(path: Path) -> str | None:
+    """Return the status a milestone file declares, or None if it has none."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = _STATUS_TABLE_ROW.match(line) or _STATUS_LINE.match(line)
+        if match:
+            return match.group(1).strip()
+    return None
+
+
+def check_milestone_statuses(_files: Iterable[Path]) -> list[str]:
+    """Each milestone declares one allowed status and the index repeats it."""
+    errors: list[str] = []
+    declared: dict[str, str] = {}
+    for path in sorted(_MILESTONE_DIR.glob("[Mm][0-9]*.md")):
+        status = milestone_status(path)
+        if status is None:
+            errors.append(f"{relative(path)}: no Status row")
+        elif status not in MILESTONE_STATUSES:
+            allowed = ", ".join(MILESTONE_STATUSES)
+            errors.append(
+                f"{relative(path)}: Status {status!r} is not one of: {allowed} "
+                "(put detail in a '**Status note:**' line)"
+            )
+        else:
+            declared[path.name] = status
+
+    indexed: set[str] = set()
+    for number, line in enumerate(
+        _MILESTONE_INDEX.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        match = _INDEX_ROW.match(line)
+        if not match:
+            continue
+        name, index_status = match.groups()
+        indexed.add(name)
+        if name in declared and index_status != declared[name]:
+            errors.append(
+                f"{relative(_MILESTONE_INDEX)}:{number}: {name} is "
+                f"{index_status!r} in the index but {declared[name]!r} in its file"
+            )
+
+    for name in sorted(set(declared) - indexed):
+        errors.append(f"{relative(_MILESTONE_INDEX)}: {name} is not listed")
+    return errors
+
+
 def main() -> int:
     files = active_docs()
     checks = [
@@ -321,6 +377,7 @@ def main() -> int:
         ("Compose services", check_obsolete_services),
         ("performance metadata", check_performance_metadata),
         ("cloud pricing", check_cloud_pricing),
+        ("milestone statuses", check_milestone_statuses),
     ]
     failures: list[str] = []
 

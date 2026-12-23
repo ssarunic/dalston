@@ -6,7 +6,9 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M3 complete |
 | **Deliverable** | Transcripts include speaker labels |
-| **Status** | Completed (2026-01-30) |
+| **Status** | Completed              |
+
+**Status note:** Completed (2026-01-30)
 
 ## User Story
 

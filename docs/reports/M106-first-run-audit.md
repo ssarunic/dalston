@@ -21,6 +21,8 @@ The README's first command failed with HTTP 500. Fixing each failure exposed the
 
 Found along the way:
 
+- **The CLI refused to start the server unless a `uvicorn` executable was on `PATH`**, which it is not when the CLI runs from an unactivated virtualenv or a tool install. The first CI run of the smoke job caught this. The check now tests that the package is importable.
+- **A `runpy` RuntimeWarning** was printed by the engine subprocess on every run. The child now starts through `python -m dalston.engine_sdk.executors`.
 - **The model catalog path was wrong outside Docker.** `model_yaml_loader.py` resolved `models/` one directory above the repository root, so the catalog silently loaded empty in local development. Fixed.
 - **Engine stderr was returned to API clients** inside the 500 body, including file paths and warnings. The response now carries a one-line summary; the full output goes to the server log.
 - **Defect 6 very likely affects a freshly built faster-whisper Docker image too**, because `engines/stt-transcribe/faster-whisper/requirements.txt` did not cap PyAV either. This was not verified by building the image.
@@ -38,13 +40,17 @@ Measured with `scripts/first_run_smoke.sh` in the same container, `Systran/faste
 
 The lite install has no PyTorch and is about 510 MB on disk.
 
+## Also removed
+
+- `engines/stt-merge/final-merger/` and its four tests. Distributed mode stopped using it in M68, and nothing under `dalston/`, `cli/`, `sdk/` or the compose files referenced it.
+- The `session-router` install extra, `dalston/orchestrator/registry.py`, `tmp/`, `debug/` and the root `PLAN.md`.
+
 ## Known gaps, not fixed here
 
 - **The server must be started from the repository root.** `lite_transcribe_engine_ref` is a repo-relative path. M107 packages the engine.
 - **The model registry is empty in lite mode**, so `GET /v1/models` and `dalston models list` return nothing there.
 - **Every lite job spawns a new engine subprocess and reloads the model.** The warm run above is 3.2 s for 5.6 s of audio, most of it process start and model load.
 - **The engine logs "Unknown fields in TranscriptionRequest config (ignored)"** on every lite job, because the whole request parameter dict is passed as stage config.
-- **A `runpy` RuntimeWarning** is printed by the engine subprocess on every run (`dalston.engine_sdk.executors` imports `venv_executor`, which is also the `-m` entry point).
 - **`tests/integration/test_runtime_profile_venv.py::test_lite_pipeline_routes_venv_stage_execution` fails locally** when the repository has no `.venv/` directory. It was failing before this work.
-- **`engines/stt-merge/final-merger/` was not removed.** Nothing under `dalston/`, `cli/`, `sdk/` or the compose files uses it, but five test files do.
+- **Four engine test files fail when PyTorch is installed but `transformers` is not** (`test_phoneme_align_engine`, `test_combo_engine`, `test_parakeet_batch_contract`, `test_vocabulary`). Their skip guards check for `torch` only. They fail the same way on `main` and are skipped in CI.
 - **`dalston/orchestrator/realtime_registry.py` was kept.** It is not only a re-export: it holds Redis key constants in active use.

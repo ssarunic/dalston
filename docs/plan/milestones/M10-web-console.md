@@ -6,7 +6,9 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M6 complete (real-time working) |
 | **Deliverable** | React dashboard for jobs, sessions, system status |
-| **Status** | Completed (2026-01-30) |
+| **Status** | Completed              |
+
+**Status note:** Completed (2026-01-30)
 
 ## User Story
 

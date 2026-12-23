@@ -85,7 +85,7 @@ class VenvExecutor(RuntimeExecutor):
                     [
                         str(environment.python_executable),
                         "-m",
-                        "dalston.engine_sdk.executors.venv_executor",
+                        "dalston.engine_sdk.executors",
                         "--request",
                         str(request_path),
                         "--output",
@@ -166,7 +166,7 @@ def _worker_execute(request_path: Path, output_path: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m dalston.engine_sdk.executors.venv_executor",
+        prog="python -m dalston.engine_sdk.executors",
         description="Run one serialized engine task inside a target virtualenv.",
     )
     parser.add_argument("--request", type=Path, required=True)

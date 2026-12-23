@@ -6,7 +6,7 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M36 (Runtime Model Management) Phase 1-2 complete |
 | **Deliverable** | Single shared model volume, TTL-based model eviction, multi-model GPU efficiency |
-| **Status** | Planned |
+| **Status** | Not Started |
 
 ## Overview
 

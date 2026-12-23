@@ -6,7 +6,9 @@
 | **Duration** | 2 weeks |
 | **Dependencies** | M63, M64, M66, M67 |
 | **Primary Deliverable** | Core flow `prepare -> transcribe -> [align] -> [diarize]` with merge removed and deterministic terminal stage handling |
-| **Status** | Complete — merge eliminated from both mono and per-channel pipelines |
+| **Status** | Completed                                                            |
+
+**Status note:** Complete — merge eliminated from both mono and per-channel pipelines
 
 ## Outcomes
 

@@ -6,7 +6,7 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M6 complete, M24 complete |
 | **Deliverable** | Sessions can trigger batch enhancement on end |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## User Story
 

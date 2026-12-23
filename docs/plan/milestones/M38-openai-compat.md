@@ -6,7 +6,9 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M6 complete (real-time working), M8 complete (ElevenLabs pattern established) |
 | **Deliverable** | OpenAI clients work unchanged by pointing to Dalston |
-| **Status** | Complete (Batch + Real-time implemented) |
+| **Status** | Completed                                |
+
+**Status note:** Complete (Batch + Real-time implemented)
 
 ## User Story
 

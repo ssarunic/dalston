@@ -6,7 +6,7 @@
 | **Duration** | 6-10 days |
 | **Dependencies** | M57 (zero-config CLI bootstrap), M59 (engine_id isolation profiles) |
 | **Deliverable** | Distribution channels (pip + installer/binary path as scoped), one-line install bootstrap, reproducible artifacts, and cross-platform smoke validation |
-| **Status** | Planned |
+| **Status** | Not Started |
 
 Dependency clarification:
 

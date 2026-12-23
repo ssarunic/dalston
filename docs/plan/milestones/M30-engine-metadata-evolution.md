@@ -6,7 +6,7 @@
 | **Duration**     | 8-10 days                                                                          |
 | **Dependencies** | M28 (Batch Engine Registry), M29 (Engine Catalog & Capabilities)                   |
 | **Deliverable**  | Extended engine.yaml schema, JSON Schema validation, discovery API, scaffold tools |
-| **Status**       | Complete                                                                           |
+| **Status**       | Completed                                                                          |
 
 ## User Story
 

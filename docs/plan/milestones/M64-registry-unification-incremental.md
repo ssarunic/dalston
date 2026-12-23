@@ -6,7 +6,9 @@
 | **Duration** | 1-2 weeks |
 | **Dependencies** | M63 |
 | **Primary Deliverable** | Unified `EngineRegistry` with dual-read/dual-write migration and clean cutover |
-| **Status** | Complete (all phases, including M69 cutover) |
+| **Status** | Completed                                    |
+
+**Status note:** Complete (all phases, including M69 cutover)
 
 ## Outcomes
 

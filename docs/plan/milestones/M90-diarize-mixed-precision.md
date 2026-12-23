@@ -16,7 +16,9 @@
 | **Duration**       | 2–3 days                                                     |
 | **Dependencies**   | M84 (VRAM Budget Management & Diarization Chunking) — uses its chunked path; M89 (GPU-Aware VRAM Budgets) — uses its GPU-family detection |
 | **Deliverable**    | Autocast-gated diarization, runtime dtype auto-detect, env override, benchmark runbook, validation results checked in |
-| **Status**         | Rolled back — see banner above                               |
+| **Status**         | Rolled Back                                                  |
+
+**Status note:** Rolled back — see banner above
 
 ## User Story
 

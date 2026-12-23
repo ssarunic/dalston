@@ -6,7 +6,7 @@
 | **Duration**       | 5–7 days                                                     |
 | **Dependencies**   | M63 (Engine Unification), M51 (Engine Runtime Context)       |
 | **Deliverable**    | Engine SDK HTTP server base class; three leaf engines with HTTP API; integration test suite that validates the interface contract against any engine |
-| **Status**         | Complete                                                     |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

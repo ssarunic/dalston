@@ -6,7 +6,7 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M64 (completed), production parity window on `unified` mode |
 | **Primary Deliverable** | Single registry code path; deleted legacy modules, bridge converters, and migration config |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## Context
 

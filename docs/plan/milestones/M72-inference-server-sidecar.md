@@ -6,7 +6,7 @@
 | **Duration** | 5–7 days |
 | **Dependencies** | M63 (engine unification — provides TranscribeCore / ParakeetCore), M70 (Riva sidecar — architectural reference) |
 | **Primary Deliverable** | `faster-whisper-server` and `parakeet-server` gRPC inference services; batch and RT engines refactored to thin gRPC clients; unified runners deprecated |
-| **Status** | Proposed |
+| **Status** | Not Started |
 
 > Note (2026-03-11): Base `docker-compose.yml` removed split RT services
 > `stt-rt-faster-whisper` and `stt-rt-transcribe-voxtral-mini-4b`.

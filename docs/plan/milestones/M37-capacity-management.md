@@ -1,5 +1,9 @@
 # M37: Capacity Management
 
+**Status:** Completed
+
+**Status note:** Phases 1 and 2 complete; phase 3 (empirical capacity tuning) is future work
+
 Rationalizes engine concurrency parameters and implements proper capacity enforcement for realtime sessions.
 
 ## Background

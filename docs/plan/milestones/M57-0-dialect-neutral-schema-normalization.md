@@ -6,7 +6,7 @@
 | **Duration** | 5-8 days |
 | **Dependencies** | M47 (SQL layer separation — complete) |
 | **Deliverable** | Dialect-neutral ORM models, junction tables replacing ARRAY columns, normalized replacements for avoidable JSONB, portable query rewrites, single Alembic migration chain proven against both dialects, and Postgres migration to match |
-| **Status** | Planned |
+| **Status** | Not Started |
 
 ## Motivation
 

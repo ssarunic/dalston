@@ -6,7 +6,7 @@
 | **Duration** | 1 week |
 | **Dependencies** | M71 (RNNT/TDT VAD-accumulate streaming) |
 | **Primary Deliverable** | Nemotron sessions deliver partial tokens during speech with ~160ms chunk latency; offline Parakeet RNNT/TDT unchanged |
-| **Status** | Proposed |
+| **Status** | Not Started |
 
 ## Outcomes
 

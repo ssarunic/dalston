@@ -6,7 +6,7 @@
 | **Duration** | 1 week |
 | **Dependencies** | M63 |
 | **Primary Deliverable** | `PostProcessor` flow and `pii_mode` rollout (`pipeline` vs `post_process`) |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## Outcomes
 

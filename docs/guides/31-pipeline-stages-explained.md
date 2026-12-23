@@ -103,9 +103,9 @@ For per-channel audio, the orchestrator assembles the independently
 transcribed channels into one chronological transcript. No `final-merger`
 worker is required.
 
-The repository retains legacy merge contracts and a lite-profile merge
-implementation for compatibility. Do not deploy or diagram `final-merger` as
-part of the distributed DAG.
+The standalone `final-merger` engine has been removed. The repository retains
+the merge response contracts and a lite-profile merge implementation for
+compatibility.
 
 ## PII detection and audio redaction
 

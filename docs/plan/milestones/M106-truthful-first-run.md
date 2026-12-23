@@ -6,7 +6,9 @@
 | **Duration**       | 3–4 days                                                     |
 | **Dependencies**   | M57 (Ghost Server + Zero-Config CLI Bootstrap), M56 (Lite Mode Infra Backends) |
 | **Deliverable**    | Fixed default model, first-run smoke job in CI on Linux and macOS, time-to-first-transcript number published per run, dead-code removal, README rewritten around the local-server use case |
-| **Status**         | In Progress                                                  |
+| **Status**         | Completed                                                    |
+
+**Status note:** The `first-run` CI job exists but is not yet a required check; that is a branch-protection setting. macOS is exercised by CI only.
 
 ## User Story
 
@@ -237,7 +239,7 @@ make docs-check
 - [x] `--model` is honoured in lite mode; lite model source defaults to Hugging Face
 - [ ] `first-run` CI job green on Linux and macOS and required for merge (job added; marking it required is a branch-protection setting)
 - [x] Cold and warm time-to-first-transcript visible in the job summary
-- [x] `session-router` extra, `orchestrator/registry.py` shim, `tmp/`, `debug/`, root `PLAN.md` removed (`realtime_registry.py` and `final-merger` kept; see report)
+- [x] `session-router` extra, `orchestrator/registry.py` shim, `final-merger`, `tmp/`, `debug/`, root `PLAN.md` removed (`realtime_registry.py` kept: it holds Redis key constants in active use)
 - [x] Catalog generator no longer emits `stt-None-...`
 - [x] README rewritten; no doc tells users to install an unpublished package
-- [ ] Milestone statuses normalised and checked by `make docs-check`
+- [x] Milestone statuses normalised and checked by `make docs-check`

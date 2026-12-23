@@ -6,7 +6,7 @@
 | **Duration** | 1-2 weeks (incremental, test-gated) |
 | **Dependencies** | M43, M44, M52, M63 |
 | **Primary Deliverable** | Runtime-based class names and shared typed transcriber params (`TranscribeRequest`) |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## Background
 

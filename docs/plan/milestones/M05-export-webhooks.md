@@ -6,7 +6,9 @@
 | **Duration** | 2 days |
 | **Dependencies** | M4 complete |
 | **Deliverable** | SRT/VTT downloads, webhook notifications |
-| **Status** | Completed (January 2026) |
+| **Status** | Completed                |
+
+**Status note:** Completed (January 2026)
 
 ## User Story
 

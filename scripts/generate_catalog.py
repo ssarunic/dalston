@@ -35,15 +35,7 @@ VALID_DEPLOYMENTS = frozenset({"compose", "external"})
 
 def find_engine_id_yamls(engines_dir: Path) -> list[Path]:
     """Find all engine YAML files (engine_id definitions)."""
-    yamls: list[Path] = []
-
-    for yaml_path in engines_dir.glob("**/engine.yaml"):
-        # Merge engine_id was replaced by orchestrator transcript assembly.
-        if "stt-merge" in str(yaml_path):
-            continue
-        yamls.append(yaml_path)
-
-    return sorted(yamls)
+    return sorted(engines_dir.glob("**/engine.yaml"))
 
 
 def load_yaml(path: Path) -> dict:
