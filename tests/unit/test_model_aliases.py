@@ -148,3 +148,69 @@ class TestLiteResolution:
     def test_typo_gets_a_suggestion(self) -> None:
         with pytest.raises(LiteModelNotAvailableError, match="whisper-tiny"):
             self._resolve("whisper-tinny")
+
+
+class TestCustomCatalog:
+    """A catalog supplied through DALSTON_MODELS_DIR is not held to the rules."""
+
+    def _write(self, directory, name: str, model_id: str, aliases: list[str]) -> None:
+        import yaml
+
+        (directory / name).write_text(
+            yaml.safe_dump(
+                {
+                    "schema_version": "1.1",
+                    "id": model_id,
+                    "aliases": aliases,
+                    "engine_id": "faster-whisper",
+                    "loaded_model_id": "base",
+                    "name": model_id,
+                    "stage": "transcribe",
+                }
+            )
+        )
+
+    def test_catalog_without_aliases_or_tiers_loads(self, tmp_path) -> None:
+        self._write(tmp_path, "a.yaml", "org/only-model", [])
+        entries = load_model_yamls(tmp_path)
+        assert [entry.id for entry in entries] == ["org/only-model"]
+
+    def test_conflicting_aliases_are_ignored(self, tmp_path, monkeypatch) -> None:
+        from dalston.catalog import aliases
+        from dalston.gateway.services import model_yaml_loader
+
+        self._write(tmp_path, "a.yaml", "org/a", ["mine", "whisper-1", "plain-id"])
+        self._write(tmp_path, "b.yaml", "plain-id", ["mine", "other"])
+        monkeypatch.setattr(model_yaml_loader, "DEFAULT_MODELS_DIR", tmp_path)
+        aliases._index.cache_clear()
+        try:
+            assert resolve_alias("mine") == "org/a"
+            assert resolve_alias("other") == "plain-id"
+            assert resolve_alias("whisper-1") == "whisper-1"
+            assert resolve_alias("plain-id") == "plain-id"
+            assert aliases_for("org/a") == ["mine"]
+        finally:
+            aliases._index.cache_clear()
+
+
+class TestLocalSnapshotRemoval:
+    def test_removes_the_cached_repository(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _remove_local_snapshot
+
+        repo = tmp_path / "hub" / "models--org--name"
+        snapshot = repo / "snapshots" / "abc123"
+        snapshot.mkdir(parents=True)
+        (repo / "blobs").mkdir()
+        (repo / "blobs" / "weights").write_bytes(b"x")
+
+        assert _remove_local_snapshot(snapshot) is True
+        assert not repo.exists()
+        assert (tmp_path / "hub").exists()
+
+    def test_leaves_other_paths_alone(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _remove_local_snapshot
+
+        other = tmp_path / "somewhere" / "else" / "model"
+        other.mkdir(parents=True)
+        assert _remove_local_snapshot(other) is False
+        assert other.exists()

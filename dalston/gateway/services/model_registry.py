@@ -151,6 +151,23 @@ class SnapshotDownloadProgress:
             return self._downloaded_bytes, self._expected_total_bytes
 
 
+def _remove_local_snapshot(snapshot: Path) -> bool:
+    """Delete a model that lite mode downloaded into the Hugging Face cache.
+
+    ``snapshot`` is ``<cache>/models--<org>--<name>/snapshots/<revision>``.
+    The whole ``models--`` directory goes, because the weights themselves are
+    in its ``blobs`` directory and the snapshot only links to them. Anything
+    that does not have that shape is left alone.
+    """
+    repo_dir = snapshot.parent.parent
+    if snapshot.parent.name != "snapshots" or not repo_dir.name.startswith("models--"):
+        return False
+    if not repo_dir.is_dir():
+        return False
+    shutil.rmtree(repo_dir, ignore_errors=True)
+    return True
+
+
 class ModelRegistryService:
     """Service for model download and registry management.
 
@@ -778,6 +795,16 @@ class ModelRegistryService:
                 "model_files_removed_from_s3",
                 model_id=model_id,
                 s3_uri=download_path,
+            )
+        elif download_path and settings.runtime_mode == "lite":
+            removed = await asyncio.to_thread(
+                _remove_local_snapshot, Path(download_path)
+            )
+            logger.info(
+                "model_files_removed_from_disk",
+                model_id=model_id,
+                path=download_path,
+                removed=removed,
             )
 
         audit = get_audit_service()

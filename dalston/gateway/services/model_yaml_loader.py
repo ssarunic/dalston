@@ -105,12 +105,16 @@ def load_model_yamls(models_dir: Path | None = None) -> list[ModelYAMLEntry]:
             + "\n".join(f"  - {err}" for err in errors)
         )
 
+    from dalston.catalog import MODELS_DIR as PACKAGED_MODELS_DIR
     from dalston.catalog.aliases import alias_errors
 
     # Naming rules span files (an alias must be unique across the catalog), so
-    # they are checked here rather than per file. Only the packaged catalog is
-    # held to them; ad-hoc directories used in tests may have no aliases.
-    if models_dir == DEFAULT_MODELS_DIR:
+    # they are checked here rather than per file. Only the catalog shipped in
+    # the package is held to them. A catalog supplied through
+    # DALSTON_MODELS_DIR may have no aliases or only some of the models; its
+    # aliases are still used, and conflicting ones are ignored (see
+    # dalston.catalog.aliases).
+    if models_dir.resolve() == PACKAGED_MODELS_DIR.resolve():
         naming_errors = alias_errors(entries)
         if naming_errors:
             raise ValueError(

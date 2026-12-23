@@ -86,8 +86,26 @@ def _index() -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
         entries = load_model_yamls()
     except FileNotFoundError:
         return {}, {}
-    alias_to_id = {alias: e.id for e in entries for alias in e.aliases}
-    id_to_aliases = {e.id: tuple(e.aliases) for e in entries}
+    # The packaged catalog has passed alias_errors(). A user-supplied catalog
+    # has not, so an alias that could shadow something is dropped here rather
+    # than trusted: one that is not lowercase-safe, is reserved, equals a
+    # model id, or is already taken (first file wins).
+    ids = {e.id.lower() for e in entries}
+    alias_to_id: dict[str, str] = {}
+    id_to_aliases: dict[str, tuple[str, ...]] = {}
+    for entry in entries:
+        kept = []
+        for alias in entry.aliases:
+            if (
+                not ALIAS_PATTERN.match(alias)
+                or alias in RESERVED_NAMES
+                or alias in ids
+                or alias in alias_to_id
+            ):
+                continue
+            alias_to_id[alias] = entry.id
+            kept.append(alias)
+        id_to_aliases[entry.id] = tuple(kept)
     return alias_to_id, id_to_aliases
 
 
