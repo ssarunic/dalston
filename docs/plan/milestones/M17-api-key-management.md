@@ -6,7 +6,9 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M10 (web console), M11 (API authentication), M15 (console auth) |
 | **Deliverable** | Full CRUD UI for API keys with scope selection and security safeguards |
-| **Status** | Completed (February 2026) |
+| **Status** | Completed                 |
+
+**Status note:** Completed (February 2026)
 
 ## User Story
 

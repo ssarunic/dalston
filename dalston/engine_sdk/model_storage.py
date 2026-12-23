@@ -514,12 +514,16 @@ class MultiSourceModelStorage:
         """Create storage from environment variables.
 
         Environment variables:
-            DALSTON_MODEL_SOURCE: Source mode ("s3", "hf", "ngc", "auto")
+            DALSTON_MODEL_SOURCE: Source mode ("s3", "hf", "ngc", "auto").
+                Defaults to "hf" when DALSTON_MODE=lite, otherwise "s3".
             DALSTON_S3_BUCKET: S3 bucket (enables S3 backend)
             HF_TOKEN: HuggingFace token (for gated models)
             NGC_API_KEY: NGC API key (enables NGC backend)
         """
-        source_str = os.environ.get("DALSTON_MODEL_SOURCE", "s3").lower()
+        # Lite mode has no S3 bucket; default to the Hugging Face Hub there.
+        lite_mode = os.environ.get("DALSTON_MODE", "").strip().lower() == "lite"
+        default_source = "hf" if lite_mode else "s3"
+        source_str = os.environ.get("DALSTON_MODEL_SOURCE", default_source).lower()
         try:
             source = ModelSource(source_str)
         except ValueError:

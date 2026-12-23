@@ -41,6 +41,8 @@ DEFAULT_PROFILE = "core"
 # Prerequisite Python packages required by each profile.
 # Checked via importlib at engine_id; absent packages disable the profile.
 _COMPLIANCE_PREREQS = ("presidio_analyzer", "presidio_anonymizer")
+# Packages the default lite transcribe engine (faster-whisper) imports.
+_REAL_TRANSCRIBE_PREREQS = ("faster_whisper", "numpy")
 
 # Speaker detection mode values.
 _PER_CHANNEL = "per_channel"
@@ -318,16 +320,26 @@ def validate_request(profile: LiteProfile, parameters: dict) -> None:
         )
 
 
-def check_prerequisites(profile: LiteProfile) -> list[str]:
+def check_prerequisites(
+    profile: LiteProfile, *, real_transcribe: bool = False
+) -> list[str]:
     """Return a list of missing prerequisite package names for *profile*.
 
     An empty list means all prerequisites are satisfied.
+
+    Args:
+        profile: The active lite profile.
+        real_transcribe: True when the transcribe stage runs the real local
+            engine (not the stub), which needs the engine's own packages.
     """
     import importlib
 
     caps = CAPABILITY_MATRIX[profile]
+    prereqs = list(caps.requires_prereqs)
+    if real_transcribe:
+        prereqs = [*_REAL_TRANSCRIBE_PREREQS, *prereqs]
     missing = []
-    for prereq in caps.requires_prereqs:
+    for prereq in prereqs:
         try:
             importlib.import_module(prereq)
         except ImportError:

@@ -11,6 +11,30 @@ same backend.
 
 ---
 
+## Fastest path — no Docker
+
+If you only want a transcript on your own machine, skip the stack below. With
+Python 3.11+ and [uv](https://docs.astral.sh/uv/):
+
+```bash
+git clone https://github.com/ssarunic/dalston.git
+cd dalston
+uv venv && source .venv/bin/activate
+uv pip install -e ".[lite]" -e ./sdk -e ./cli
+
+export DALSTON_SECURITY_MODE=none
+dalston transcribe tests/audio/test_merged.wav
+```
+
+The CLI starts a single-process local server, downloads the default model
+(`Systran/faster-whisper-base`) and prints the transcript. This path is run in
+CI on Linux and macOS on every change; the job summary shows the measured time
+from a clean machine to the first transcript. It covers batch transcription
+with faster-whisper models on CPU. For real-time, diarization, GPU engines and
+the web console, use the Docker stack below.
+
+---
+
 ## Before you start
 
 You need:
@@ -35,10 +59,10 @@ make dev
 ```
 
 `make dev` starts Postgres, Redis, MinIO, the gateway (port 8000), the
-orchestrator, and a CPU-only engine set. First boot takes **~2–3 minutes**
-(model download is the bottleneck — see
-[30-how-models-are-fetched.md](30-how-models-are-fetched.md)); subsequent
-boots are seconds. Wait until `make health` reports green, then confirm the
+orchestrator, and a CPU-only engine set. The first boot builds the images
+locally and downloads models (see
+[30-how-models-are-fetched.md](30-how-models-are-fetched.md)), so allow for a
+long first run; subsequent boots are seconds. Wait until `make health` reports green, then confirm the
 API key is in your shell:
 
 ```bash

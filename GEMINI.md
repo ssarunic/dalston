@@ -10,7 +10,7 @@ Dalston is a modular, self-hosted audio transcription server featuring an Eleven
 - **Architecture:**
   - **Gateway:** REST and WebSocket entry points.
   - **Orchestrator:** Manages batch job DAGs and Redis-based task queues.
-  - **Session Router:** Manages real-time worker allocation.
+  - **Session coordinator:** Manages real-time worker allocation (part of the orchestrator).
   - **Engines:** Modular processors for transcription (Whisper, Parakeet), alignment (WhisperX), diarization (Pyannote), and PII detection.
 
 ## Building and Running

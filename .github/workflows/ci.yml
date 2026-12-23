@@ -33,7 +33,7 @@ jobs:
         run: uv python install 3.11
 
       - name: Install dependencies
-        run: uv venv && uv pip install -e ".[gateway,orchestrator,session-router,dev]" mypy
+        run: uv venv && uv pip install -e ".[gateway,orchestrator,dev]" mypy
 
       - name: Run mypy
         run: uv run mypy dalston/
@@ -116,6 +116,32 @@ jobs:
 
       - name: Check generated references and documented surfaces
         run: uv run --no-sync make docs-check
+
+  # Runs the README's first command on a clean machine with a real model.
+  # No fakes: this is the gate for the local first-run path (M106).
+  first-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      SMOKE_MODEL: Systran/faster-whisper-tiny
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Cache model download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ runner.os }}-${{ env.SMOKE_MODEL }}
+
+      - name: First-run smoke test
+        run: scripts/first_run_smoke.sh
 
   test:
     runs-on: ubuntu-latest

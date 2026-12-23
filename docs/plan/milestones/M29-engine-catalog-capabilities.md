@@ -6,7 +6,7 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M28 complete (Batch Engine Registry) |
 | **Deliverable** | Jobs fail fast with clear errors when no capable engine exists |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## User Story
 

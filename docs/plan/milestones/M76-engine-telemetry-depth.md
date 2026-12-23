@@ -6,7 +6,7 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M19 (distributed tracing — complete), M20 (metrics — complete), M79 (leaf engine HTTP API — complete) |
 | **Deliverable** | Jaeger waterfall shows sub-spans for model loading, VAD, inference, and result parsing within each engine task, regardless of whether the task arrived via Redis queue or direct HTTP |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## User Story
 

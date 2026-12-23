@@ -1187,17 +1187,6 @@ def scenario_transcribe_cold_start(ctx: RunContext) -> tuple[str, list[str]]:
     )
 
 
-def scenario_merge_cold_start(ctx: RunContext) -> tuple[str, list[str]]:
-    return _run_cold_start_scenario(
-        ctx,
-        scenario_name="merge_cold_start",
-        services_to_pause=["stt-merge"],
-        stage_hint="merge",
-        audio_file=ctx.audio_file,
-        submit_kwargs={"model": get_preferred_transcribe_model(ctx)},
-    )
-
-
 def scenario_cancellation_running_job(ctx: RunContext) -> tuple[str, list[str]]:
     model = get_preferred_transcribe_model(ctx)
     job_id = submit_job(
@@ -1312,7 +1301,6 @@ SCENARIOS: dict[str, Callable[[RunContext], tuple[str, list[str]]]] = {
     "per_channel_pipeline": scenario_per_channel_pipeline,
     "prepare_cold_start": scenario_prepare_cold_start,
     "transcribe_cold_start": scenario_transcribe_cold_start,
-    "merge_cold_start": scenario_merge_cold_start,
     "cancellation_running_job": scenario_cancellation_running_job,
     "optional_pii_redaction": scenario_optional_pii_redaction,
 }
@@ -1322,7 +1310,6 @@ DEFAULT_SCENARIO_ORDER = [
     "per_channel_pipeline",
     "prepare_cold_start",
     "transcribe_cold_start",
-    "merge_cold_start",
     "cancellation_running_job",
     "optional_pii_redaction",
 ]

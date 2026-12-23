@@ -41,8 +41,9 @@ def _get_default_models_dir() -> Path:
         return docker_path
 
     # Local development: relative to repo root
-    # Path: dalston/gateway/services/model_yaml_loader.py -> up 4 levels -> models/
-    return Path(__file__).parents[4] / "models"
+    # dalston/gateway/services/model_yaml_loader.py: parents[0]=services,
+    # [1]=gateway, [2]=dalston, [3]=repo root.
+    return Path(__file__).parents[3] / "models"
 
 
 DEFAULT_MODELS_DIR = _get_default_models_dir()

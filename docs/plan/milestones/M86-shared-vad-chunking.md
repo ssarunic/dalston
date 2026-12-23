@@ -6,7 +6,9 @@
 | **Duration**       | 5-8 days                                                     |
 | **Dependencies**   | None (uses existing Silero VAD model)                        |
 | **Deliverable**    | SDK VAD utility, base integration, NeMo opt-in + followups   |
-| **Status**         | In progress; see steps 86.0-86.2, 86.5-86.7                  |
+| **Status**         | In Progress                                                  |
+
+**Status note:** In progress; see steps 86.0-86.2, 86.5-86.7
 
 ## User Story
 

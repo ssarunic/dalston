@@ -3,49 +3,56 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
-**Ollama for ASR.** Run open-source speech recognition models on your machine or private cloud. Freedom from proprietary APIs, full privacy, no quality compromise.
+**Ollama for ASR.** A local speech-to-text server you can point your code or your AI agent at. It runs open-source models on your own machine behind OpenAI- and ElevenLabs-compatible APIs, and the same server scales out to a GPU fleet when you need it.
 
 ![Dalston transcription console — pipeline view with prepare → transcribe → diarize stages and speaker-labeled transcript](docs/assets/console-job-detail.png)
 
-## Why Dalston
+## Quick Start
 
-**Pluggable and extensible** — Mix and match transcription, alignment, diarization, and PII detection models. Swap components without breaking your pipeline. Completely open source and free.
-
-**Drop-in integration** — OpenAI and ElevenLabs compatible APIs mean you can point your existing code at Dalston and it just works. Need more power? The native Dalston API unlocks advanced functionality like multi-engine routing, pipeline customization, and detailed engine metadata.
-
-**Cost-aware** — run locally or use on-demand/spot cloud engines. Cloud prices
-change by region and date; use the dated inputs in the
-[cost estimator](docs/guides/51-aws-cost-estimator.md).
-
-## What It Does
-
-Transcribe audio files or live streams with speaker diarization, word-level timestamps, and GPU acceleration. Run it on your own infrastructure.
+No Docker, no database, no API key. You need Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or plain `pip`).
 
 ```bash
-# One-command local transcription (M57 zero-config bootstrap)
-# - auto-starts local server if missing
-# - auto-ensures default model (distil-small)
-DALSTON_SECURITY_MODE=none dalston transcribe tests/audio/test_merged.wav --format json
+git clone https://github.com/ssarunic/dalston.git && cd dalston
+uv venv && source .venv/bin/activate
+uv pip install -e ".[lite]" -e ./sdk -e ./cli
+
+export DALSTON_SECURITY_MODE=none
+dalston transcribe tests/audio/test_merged.wav --format json
 ```
 
 ```json
 {
-  "text": "Hello, welcome to the meeting...",
+  "status": "completed",
+  "text": "That was hilarious, I can't believe you said that. What do you mean, I was really serious about it?",
   "segments": [
-    {"speaker": "SPEAKER_01", "start": 0.0, "end": 2.5, "text": "Hello, welcome to the meeting."},
-    {"speaker": "SPEAKER_02", "start": 2.8, "end": 5.1, "text": "Thanks for having me."}
+    {"text": "That was hilarious, I can't believe you said that.", "start": 0.0, "end": 2.3}
   ]
 }
 ```
 
-## Quick Start
+The first run starts a local server in the background and downloads the default model (`Systran/faster-whisper-base`, about 145 MB). It runs on CPU. CI runs this exact path on Linux and macOS on every change ([`scripts/first_run_smoke.sh`](scripts/first_run_smoke.sh)) and reports how long it takes.
+
+Pick another model with `--model`, for example `--model Systran/faster-whisper-large-v3`. Run commands from the repository root for now; installable packages are the next milestone.
+
+### What the local server does not do yet
+
+The single-process local mode covers batch transcription with faster-whisper models. Real-time streaming, GPU engines (Parakeet, Voxtral), the web console's fleet views, and multi-node scheduling need the full stack:
 
 ```bash
-git clone https://github.com/ssarunic/dalston.git && cd dalston
-make dev      # full local stack on Docker
+make dev      # Postgres, Redis, MinIO, gateway, orchestrator and CPU engines on Docker
 ```
 
-For zero-Docker single-process mode or AWS deployment, see the [guides](docs/guides/).
+See [Pick your deployment](docs/guides/02-pick-your-deployment.md) for laptop, spot GPU and always-on AWS set-ups.
+
+## Why Dalston
+
+**Private by default** — audio never leaves your machine or your cloud account.
+
+**Drop-in integration** — OpenAI and ElevenLabs compatible APIs mean you can point existing code at Dalston. The native API adds multi-engine routing, pipeline customization, and detailed engine metadata.
+
+**Pluggable** — mix and match transcription, alignment, diarization, and PII detection models. Apache 2.0.
+
+**Cost-aware at scale** — run locally or on on-demand/spot cloud engines. Cloud prices change by region and date; use the dated inputs in the [cost estimator](docs/guides/51-aws-cost-estimator.md).
 
 ## Features
 

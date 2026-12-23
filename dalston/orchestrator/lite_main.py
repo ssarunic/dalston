@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import structlog
 
+from dalston.common.model_selection_keys import MODEL_PARAM_TRANSCRIBE
 from dalston.common.queue_backends import InMemoryQueue, QueueEnvelope
 from dalston.config import Settings, get_settings
 from dalston.engine_sdk.base import Engine
@@ -42,12 +43,16 @@ from dalston.orchestrator.lite_capabilities import (
     validate_request,
 )
 from dalston.orchestrator.lite_messages import LiteMsg
+from dalston.orchestrator.lite_models import (
+    LITE_TRANSCRIBE_ENGINE_ID,
+    resolve_lite_transcribe_model,
+)
 
 logger = structlog.get_logger()
 
 # Maximum wall-clock seconds allowed for a single lite job across all stages.
 _JOB_TIMEOUT_S = 120.0
-_DEFAULT_LITE_TRANSCRIBE_RUNTIME = "faster-whisper"
+_DEFAULT_LITE_TRANSCRIBE_RUNTIME = LITE_TRANSCRIBE_ENGINE_ID
 _DEFAULT_LITE_DIARIZE_RUNTIME = "nemo-msdd"
 
 
@@ -249,6 +254,7 @@ class LitePipeline:
         self._profile = cap.profile
         self._profile_cap = cap
         self._lite_diarize_loaded_model_id = settings.lite_diarize_loaded_model_id
+        self._lite_default_transcribe_model = settings.default_model
         self._stage_outputs: dict[str, dict[str, dict[str, Any]]] = {}
         self._stage_bindings = dict(
             _build_default_stage_bindings(settings)
@@ -520,6 +526,18 @@ class LitePipeline:
             )
 
         stage_config = dict(parameters)
+        if (
+            stage == "transcribe"
+            and binding.entry.engine_id == LITE_TRANSCRIBE_ENGINE_ID
+            and binding.engine_ref is not None
+        ):
+            # Hand the engine the model the caller asked for. Without this the
+            # request's model is dropped and the engine uses its own fallback.
+            stage_config["loaded_model_id"] = resolve_lite_transcribe_model(
+                parameters.get(MODEL_PARAM_TRANSCRIBE),
+                default=self._lite_default_transcribe_model,
+                engine_id=binding.entry.engine_id,
+            )
         if stage == "diarize":
             stage_config.setdefault(
                 "loaded_model_id", self._lite_diarize_loaded_model_id

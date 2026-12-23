@@ -6,7 +6,9 @@
 | **Duration** | 2-3 weeks (incremental rollout) |
 | **Dependencies** | M36, M40, M43, M44 |
 | **Primary Deliverable** | Unified engine_id core + dual interfaces with QoS/admission control |
-| **Status** | In Progress (phase 1 complete, phase 2 complete) |
+| **Status** | In Progress                                      |
+
+**Status note:** In Progress (phase 1 complete, phase 2 complete)
 
 ## Outcomes
 

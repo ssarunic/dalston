@@ -43,10 +43,13 @@ class _FakeClient:
 
 
 def test_resolve_bootstrap_model() -> None:
-    assert resolve_bootstrap_model("auto", "distil-small") == "distil-small"
-    assert resolve_bootstrap_model("Systran/faster-whisper-base", "distil-small") == (
-        "Systran/faster-whisper-base"
+    assert (
+        resolve_bootstrap_model("auto", "Systran/faster-whisper-tiny")
+        == "Systran/faster-whisper-tiny"
     )
+    assert resolve_bootstrap_model(
+        "Systran/faster-whisper-base", "Systran/faster-whisper-tiny"
+    ) == ("Systran/faster-whisper-base")
 
 
 def test_ensure_model_ready_returns_immediately_when_ready() -> None:
@@ -55,12 +58,12 @@ def test_ensure_model_ready_returns_immediately_when_ready() -> None:
     result = ensure_model_ready(
         base_url="http://127.0.0.1:8000",
         api_key=None,
-        model_id="distil-small",
+        model_id="Systran/faster-whisper-tiny",
         timeout_seconds=5,
         client=client,
     )
 
-    assert result.model_id == "distil-small"
+    assert result.model_id == "Systran/faster-whisper-tiny"
     assert result.pulled is False
     assert client.post_calls == 0
 
@@ -76,7 +79,7 @@ def test_ensure_model_ready_triggers_pull_when_missing() -> None:
     result = ensure_model_ready(
         base_url="http://127.0.0.1:8000",
         api_key=None,
-        model_id="distil-small",
+        model_id="Systran/faster-whisper-tiny",
         timeout_seconds=5,
         poll_interval_seconds=0.0,
         client=client,
@@ -98,7 +101,7 @@ def test_ensure_model_ready_raises_on_failed_status() -> None:
         ensure_model_ready(
             base_url="http://127.0.0.1:8000",
             api_key=None,
-            model_id="distil-small",
+            model_id="Systran/faster-whisper-tiny",
             timeout_seconds=5,
             poll_interval_seconds=0.0,
             client=client,
@@ -116,7 +119,7 @@ def test_ensure_model_ready_raises_timeout() -> None:
         ensure_model_ready(
             base_url="http://127.0.0.1:8000",
             api_key=None,
-            model_id="distil-small",
+            model_id="Systran/faster-whisper-tiny",
             timeout_seconds=0,
             poll_interval_seconds=0.0,
             client=client,
@@ -130,7 +133,7 @@ def test_ensure_model_ready_raises_when_model_missing() -> None:
         ensure_model_ready(
             base_url="http://127.0.0.1:8000",
             api_key=None,
-            model_id="distil-small",
+            model_id="Systran/faster-whisper-tiny",
             timeout_seconds=5,
             client=client,
         )
@@ -144,10 +147,10 @@ def test_read_model_status_returns_status_and_error() -> None:
     status = read_model_status(
         base_url="http://127.0.0.1:8000",
         api_key=None,
-        model_id="distil-small",
+        model_id="Systran/faster-whisper-tiny",
         client=client,
     )
 
-    assert status.model_id == "distil-small"
+    assert status.model_id == "Systran/faster-whisper-tiny"
     assert status.status == "failed"
     assert status.error == "bad model"

@@ -6,7 +6,7 @@
 | **Duration** | 4-5 days |
 | **Dependencies** | M10 (Web Console), M11 (API Authentication), M15 (Console Auth) |
 | **Deliverable** | Settings page with namespaced sections, database-backed overrides, audit-logged changes |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## User Story
 

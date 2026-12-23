@@ -6,7 +6,7 @@
 | **Duration**     | 6 days                                                                                  |
 | **Dependencies** | M30 (Engine Metadata Evolution)                                                         |
 | **Deliverable**  | Engine selector module, capability-driven DAG builder, actionable error messages, auto-failover |
-| **Status**       | Done                                                                                    |
+| **Status**       | Completed                                                                               |
 
 ## User Stories
 

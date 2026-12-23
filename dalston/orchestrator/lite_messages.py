@@ -48,6 +48,14 @@ class LiteMsg:
         "Feature '{feature}' is not supported in lite profile "
         "'{profile}'. {remediation}"
     )
+    MODEL_UNKNOWN = (
+        "Model '{model}' is not in the model catalog. Use a catalog ID such "
+        "as 'Systran/faster-whisper-base', or a Hugging Face repository ID."
+    )
+    MODEL_WRONG_ENGINE = (
+        "Model '{model}' runs on the '{model_engine}' engine, but lite mode "
+        "transcribes with '{engine}'. Choose a '{engine}' model."
+    )
     PREREQUISITE_MISSING = (
         "Lite profile '{profile}' requires packages that are not "
         "installed: {packages}. "
@@ -59,6 +67,7 @@ class LiteMsg:
     # -------------------------------------------------------------------------
     # Error codes (machine-readable keys in to_dict())
     # -------------------------------------------------------------------------
+    ERR_CODE_MODEL_NOT_AVAILABLE = "lite_model_not_available"
     ERR_CODE_PREREQUISITE_MISSING = "lite_prerequisite_missing"
     ERR_CODE_PROFILE_NOT_FOUND = "lite_profile_not_found"
     ERR_CODE_UNSUPPORTED_FEATURE = "lite_unsupported_feature"

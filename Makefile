@@ -9,7 +9,7 @@
         health clean clean-local validate docs-check test lint test-openai-sdk-live \
         test-elevenlabs-sdk-live test-e2e runtime-freshness runtime-freshness-required \
         sync-test-stack docker-gc-soft docker-gc-hard docker-gc-auto \
-        install-hooks
+        install-hooks first-run-smoke
 
 # Python interpreter used for pytest-driven targets.
 # Prefer local virtualenv when present for consistent dependency resolution.
@@ -56,6 +56,7 @@ help:
 	@echo "  make runtime-freshness - Check running container revision freshness"
 	@echo "  make sync-test-stack - Rebuild currently running services with current git revision"
 	@echo "  make docker-gc-auto  - Docker GC with soft/hard auto escalation"
+	@echo "  make first-run-smoke - Clean install + README first command, real model"
 	@echo "  make lint            - Run linters (ruff, mypy)"
 	@echo "  make validate        - Validate compose configurations"
 	@echo "  make docs-check      - Validate docs against OpenAPI, CLI, links, snippets, and generated config"
@@ -76,7 +77,6 @@ clean-local:
 	@echo "Killing local dalston processes..."
 	@pkill -f "dalston\.orchestrator" 2>/dev/null || true
 	@pkill -f "dalston\.gateway" 2>/dev/null || true
-	@pkill -f "dalston\.session_router" 2>/dev/null || true
 	@echo "Done."
 
 install-hooks:
@@ -267,6 +267,10 @@ aws-ps:
 # Run all tests
 test:
 	$(PYTEST_CMD)
+
+# Run the README first command in a fresh virtualenv with a real model (M106)
+first-run-smoke:
+	scripts/first_run_smoke.sh
 
 # Run end-to-end suite with runtime freshness and disk guards
 test-e2e: runtime-freshness-required docker-gc-auto

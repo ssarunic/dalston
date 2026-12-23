@@ -12,7 +12,7 @@ The system is composed of several key components:
 
 - **Gateway**: FastAPI server handling REST API + WebSocket endpoints (ports 8000)
 - **Orchestrator**: Batch job scheduling and task DAG management
-- **Session Router**: Real-time worker pool management and session allocation
+- **Session coordinator**: Real-time worker allocation and capacity, part of the orchestrator (`dalston/orchestrator/session_*.py`)
 - **Redis**: State storage, queues, pub/sub coordination (port 6379)
 - **Batch Engines**: Containerized processors (transcribe, align, diarize, refine, merge)
 - **Real-time Workers**: WebSocket servers for streaming transcription
@@ -28,7 +28,7 @@ Pipeline stages: `PREPARE → TRANSCRIBE → ALIGN → DIARIZE → PII_DETECT �
 docker run -d -p 6379:6379 redis:7-alpine
 
 # Install dependencies (if Python package exists)
-pip install -e ".[gateway,orchestrator,session-router,dev]"
+pip install -e ".[gateway,orchestrator,dev]"
 
 # Start Gateway (development)
 uvicorn dalston.gateway.main:app --reload --host 0.0.0.0 --port 8000
@@ -206,12 +206,11 @@ docker compose exec redis redis-cli XINFO CONSUMERS "dalston:events:stream" orch
 
 - `dalston/gateway/` - FastAPI REST + WebSocket API server
 - `dalston/orchestrator/` - Batch job DAG scheduling
-- `dalston/session_router/` - Real-time worker pool management (deprecated, being merged into gateway)
 - `dalston/engine_sdk/` - SDK for batch engines (Redis queue-based)
 - `dalston/realtime_sdk/` - SDK for real-time engines (WebSocket-based)
 - `dalston/common/` - Shared types, events, audit, constants
 - `dalston/db/` - SQLAlchemy ORM models, migrations, session management
-- `dalston/schemas/` - Shared Pydantic response/request schemas
+- `dalston/schemas/` - JSON Schema for `engine.yaml` validation
 - `dalston/tools/` - Internal tooling and utilities
 - `engines/` - Engine implementations organized by stage
 - `cli/` - Dalston CLI (`dalston_cli` package)
@@ -229,7 +228,7 @@ docker compose exec redis redis-cli XINFO CONSUMERS "dalston:events:stream" orch
 # HuggingFace token (required for pyannote diarization)
 HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxx
 
-# LLM API keys (optional, for llm-cleanup engine)
+# LLM API keys (optional; no engine uses them yet)
 ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxxx
 OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxx
 
@@ -247,7 +246,7 @@ DALSTON_MAX_SESSIONS=4
 
 ### GPU Requirements
 
-Most transcription and diarization engines require NVIDIA GPU with CUDA. CPU-only engines include audio-prepare, final-merger, and llm-cleanup.
+Most transcription and diarization engines require NVIDIA GPU with CUDA. Engines that run without a GPU include audio-prepare, pii-presidio, audio-redactor, and faster-whisper (slower on CPU).
 
 ## Key Design Patterns
 
@@ -268,7 +267,7 @@ Most transcription and diarization engines require NVIDIA GPU with CUDA. CPU-onl
 ### Data Flow
 
 - Batch: `Gateway → Orchestrator → Redis Queues → Engines → Shared Filesystem`
-- Real-time: `Gateway → Session Router → Direct WebSocket → Real-time Workers`
+- Real-time: `Gateway → Session coordinator (orchestrator) → Direct WebSocket → Real-time Workers`
 
 ## Code Standards
 

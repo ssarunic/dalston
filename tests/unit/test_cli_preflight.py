@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import shutil
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -21,7 +21,7 @@ def test_load_bootstrap_settings_defaults(monkeypatch, tmp_path: Path) -> None:
     settings = load_bootstrap_settings()
 
     assert settings.enabled is True
-    assert settings.default_model == "distil-small"
+    assert settings.default_model == "Systran/faster-whisper-base"
     assert settings.local_server_url == "http://127.0.0.1:8000"
     assert settings.run_dir == tmp_path / ".dalston" / "run"
     assert settings.lock_file == tmp_path / ".dalston" / "run" / "bootstrap.lock"
@@ -57,7 +57,7 @@ def test_run_preflight_fails_when_uvicorn_missing(monkeypatch, tmp_path: Path) -
     settings = settings.__class__(**{**settings.__dict__, "min_free_bytes": 0})
     audio = _make_audio_file(tmp_path / "audio.wav")
 
-    monkeypatch.setattr(shutil, "which", lambda _: None)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
     with pytest.raises(PreflightError, match="uvicorn"):
         run_preflight(files=[audio], settings=settings)
 
@@ -71,6 +71,6 @@ def test_run_preflight_skips_uvicorn_check_when_bootstrap_disabled(
     settings = settings.__class__(**{**settings.__dict__, "min_free_bytes": 0})
     audio = _make_audio_file(tmp_path / "audio.wav")
 
-    monkeypatch.setattr(shutil, "which", lambda _: None)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
     report = run_preflight(files=[audio], settings=settings)
     assert report.checked_files == (audio,)

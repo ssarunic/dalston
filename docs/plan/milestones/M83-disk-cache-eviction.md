@@ -6,7 +6,7 @@
 | **Duration**       | 1–2 days                                                     |
 | **Dependencies**   | M39 (Unified Model Cache), M82 (Multi-Source Model Download) |
 | **Deliverable**    | `DiskCacheEvictor` class, `.last_accessed` marker tracking, `DALSTON_MODEL_CACHE_MAX_GB` / `DALSTON_MODEL_CACHE_TTL_HOURS` env vars |
-| **Status**         | Done                                                         |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

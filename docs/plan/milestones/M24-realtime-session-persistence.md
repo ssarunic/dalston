@@ -6,7 +6,7 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M6 in progress |
 | **Deliverable** | Sessions stored in DB, audio/transcript saved to S3, console visibility |
-| **Status** | Nearly Complete |
+| **Status** | In Progress     |
 
 ## User Story
 

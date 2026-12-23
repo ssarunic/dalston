@@ -6,7 +6,7 @@
 | **Duration** | Phase 0: 1 week · Phase 1: 2 weeks · Phase 2: 4 weeks · Phase 3: 4 weeks |
 | **Dependencies** | M38 (OpenAI compat base), M48 (realtime routing), M56 (lite pipeline) |
 | **Deliverable** | A pinned `openai-python` contract suite plus docs/traces prove Dalston interoperates with the supported OpenAI STT surface, with exact request validation, exact response shapes, and spec-correct realtime behavior |
-| **Status** | Not started |
+| **Status** | Not Started |
 | **Gap Reference** | [`docs/specs/openai/PARITY_GAPS.md`](../../specs/openai/PARITY_GAPS.md) |
 
 ## User Story

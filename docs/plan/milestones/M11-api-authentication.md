@@ -6,7 +6,9 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | M1 complete (gateway working) |
 | **Deliverable** | All endpoints require valid API key, tenant-scoped data isolation |
-| **Status** | Completed (February 2026) |
+| **Status** | Completed                 |
+
+**Status note:** Completed (February 2026)
 
 ## User Story
 

@@ -17,7 +17,6 @@ from dalston_cli.bootstrap import (
     ModelBootstrapError,
     ModelStatus,
     PreflightError,
-    ensure_model_ready,
     load_bootstrap_settings,
     read_model_status,
     resolve_bootstrap_model,
@@ -387,6 +386,10 @@ def transcribe(
                     target_url=client.base_url,
                     settings=bootstrap_settings,
                 )
+                if server_ready.managed:
+                    # The ghost server this CLI manages always runs in lite
+                    # mode, whatever DALSTON_MODE says in the CLI's own env.
+                    runtime_mode = "lite"
                 effective_model = _resolve_effective_model(
                     requested_model=model,
                     server_ready=server_ready,
@@ -411,18 +414,15 @@ def transcribe(
                         ),
                     )
                 else:
+                    # Lite mode has no model registry to pull through: the
+                    # server resolves the model from its catalog and the
+                    # engine fetches it on first use.
                     _emit_bootstrap_step(
                         quiet=quiet,
                         json_output=json_output,
-                        message=CLIMsg.BOOTSTRAP_ENSURING_MODEL.format(
+                        message=CLIMsg.BOOTSTRAP_LITE_MODEL_ON_FIRST_USE.format(
                             model=effective_model
                         ),
-                    )
-                    ensure_model_ready(
-                        base_url=client.base_url,
-                        api_key=client.api_key,
-                        model_id=effective_model,
-                        timeout_seconds=bootstrap_settings.model_ensure_timeout_seconds,
                     )
     except (PreflightError, ServerBootstrapError, ModelBootstrapError) as exc:
         error_console.print(CLIMsg.BOOTSTRAP_FAILED.format(error=exc))

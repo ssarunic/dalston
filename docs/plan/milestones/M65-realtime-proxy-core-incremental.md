@@ -6,7 +6,7 @@
 | **Duration** | 1 week |
 | **Dependencies** | M63, M64 (recommended) |
 | **Primary Deliverable** | `RealtimeProxy` service used by all WS adapters with protocol-parity tests |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## Outcomes
 

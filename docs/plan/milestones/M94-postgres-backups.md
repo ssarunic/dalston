@@ -6,7 +6,9 @@
 | **Duration**       | 1–2 days                                                     |
 | **Dependencies**   | None (reuses the M91 control-plane provisioning patterns)    |
 | **Deliverable**    | `dalston-aws backup` command (`--once` / `--provision`), `dalston-backup` systemd timer on the control plane, `backups/` S3 lifecycle rule, DLM daily-snapshot policy, restore runbook |
-| **Status**         | Completed — live since 2026-07-29 (provisioned, first dump verified, restore drill passed) |
+| **Status**         | Completed                                                                                  |
+
+**Status note:** Completed — live since 2026-07-29 (provisioned, first dump verified, restore drill passed)
 
 ## User Story
 

@@ -6,7 +6,7 @@
 | **Duration** | 1–2 weeks |
 | **Dependencies** | M63 (ParakeetCore shared core) |
 | **Primary Deliverable** | RT parakeet engine with true frame-by-frame streaming for RNNT/TDT; CTC variants retain the existing VAD-segment path |
-| **Status** | Proposed |
+| **Status** | Not Started |
 
 ## Outcomes
 

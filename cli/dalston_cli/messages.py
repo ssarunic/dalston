@@ -35,6 +35,9 @@ class CLIMsg:
     BOOTSTRAP_ENSURING_SERVER = "Bootstrap: ensuring local server"
     BOOTSTRAP_FAILED = "[red]Bootstrap failed:[/red] {error}"
     BOOTSTRAP_HOW_TO_FIX = "[yellow]How to fix:[/yellow] {remediation}"
+    BOOTSTRAP_LITE_MODEL_ON_FIRST_USE = (
+        "Bootstrap: lite mode, model '{model}' is fetched on first use"
+    )
     BOOTSTRAP_PREFLIGHT = "Bootstrap: preflight checks"
     BOOTSTRAP_SERVER_SIDE_AUTO = "Bootstrap: using server-side model auto-selection"
     BOOTSTRAP_SKIPPING_MODEL_ENSURE_DISTRIBUTED = (

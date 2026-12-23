@@ -1,5 +1,7 @@
 # M49: ADR-012 Terminology Unification
 
+**Status:** Completed
+
 ## Goal
 
 Unify batch and RT terminology per ADR-012. **No backwards compatibility** - break everything, fail fast, fix immediately.

@@ -6,7 +6,7 @@
 | **Duration**     | 4 days                                                             |
 | **Dependencies** | M36 (Runtime Model Management)                                     |
 | **Deliverable**  | Model registry API, download workflow, HF resolution, web console  |
-| **Status**       | **COMPLETE**                                                       |
+| **Status**       | Completed                                                          |
 
 ## Overview
 

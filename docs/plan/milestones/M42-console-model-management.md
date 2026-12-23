@@ -6,7 +6,7 @@
 | **Duration** | 5-7 days |
 | **Dependencies** | M40 (Model Registry & Aliases), M10 (Web Console) |
 | **Deliverable** | Model Registry page, enhanced NewJob model selector, engine model visibility, download progress UI |
-| **Status** | Complete |
+| **Status** | Completed |
 
 ## User Story
 

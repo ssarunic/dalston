@@ -6,7 +6,7 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M43 (Real-Time Engine Unification) |
 | **Deliverable** | Two consolidated RT containers: `stt-rt-nemo` and `stt-rt-onnx` |
-| **Status** | Implemented |
+| **Status** | Completed   |
 
 ## User Story
 

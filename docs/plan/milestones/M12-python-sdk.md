@@ -6,7 +6,9 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M5 (webhooks), M6 (real-time), M8 (ElevenLabs compat) |
 | **Deliverable** | `dalston-sdk` PyPI package with batch, real-time, and webhook verification |
-| **Status** | Completed (February 2026) |
+| **Status** | Completed                 |
+
+**Status note:** Completed (February 2026)
 
 ## User Story
 

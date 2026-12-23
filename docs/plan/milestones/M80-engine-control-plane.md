@@ -6,7 +6,9 @@
 | **Duration**       | 3–4 weeks                                                    |
 | **Dependencies**   | M79 (Leaf Engine HTTP API), M63 (Engine Unification), M64 (Registry Unification), M66 (Session Router Consolidation) |
 | **Deliverable**    | Stage-specific engine APIs, orchestrator-driven placement for both modes, fleet status API, deprecation of stream-pull dispatch |
-| **Status**         | In Progress — 80.1 partial (typed request/response models for validation in existing Redis path)                    |
+| **Status**         | In Progress                                                                                                         |
+
+**Status note:** In Progress — 80.1 partial (typed request/response models for validation in existing Redis path)
 
 ## User Story
 
