@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import sys
+import time
 from pathlib import Path
 
 from mcp import Client, StdioServerParameters
@@ -27,6 +29,13 @@ EXPECTED_TOOLS = {
     "pull_model",
     "server_status",
 }
+
+
+#: Overall time allowed for the transcript, across follow-up calls.
+TRANSCRIPT_DEADLINE_SECONDS = 600
+
+#: The tools' "not ready yet" answers name the call that waits for the result.
+NOT_READY = re.compile(r'get_job\(job_id="([^"]+)", wait_seconds=60\)')
 
 
 def _text(result) -> str:
@@ -48,11 +57,26 @@ async def main(audio: Path, model: str) -> int:
         result = await client.call_tool(
             "transcribe", {"source": str(audio), "model": model}
         )
+        # A slow machine gets an id back instead of a transcript. Follow it,
+        # as an assistant would, until the transcript arrives or time is up.
+        deadline = time.monotonic() + TRANSCRIPT_DEADLINE_SECONDS
+        while not result.is_error and (waiting := NOT_READY.search(_text(result))):
+            if time.monotonic() > deadline:
+                print(f"FAIL: no transcript in time: {_text(result)}", file=sys.stderr)
+                return 1
+            result = await client.call_tool(
+                "get_job", {"job_id": waiting.group(1), "wait_seconds": 60}
+            )
         text = _text(result)
-        if result.is_error or len(text.split("\n\n", 1)[-1].strip()) < 10:
+        header, _, transcript = text.partition("\n\n")
+        if (
+            result.is_error
+            or not header.startswith("Job ")
+            or len(transcript.strip()) < 10
+        ):
             print(f"FAIL: transcribe returned: {text}", file=sys.stderr)
             return 1
-        print(f"mcp transcript: {text.split(chr(10) + chr(10), 1)[-1]}")
+        print(f"mcp transcript: {transcript}")
 
         refused = await client.call_tool("transcribe", {"source": "/etc/hosts"})
         if not refused.is_error:
