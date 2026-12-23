@@ -13,6 +13,7 @@ from mcp.types import ToolAnnotations
 from dalston_mcp.runtime import GATEWAY_ERRORS, Runtime
 
 _POLL_SECONDS = 2.0
+_STATUS_GRACE_SECONDS = 2.0
 
 
 def _size(model: Model) -> str | None:
@@ -117,14 +118,25 @@ def register(server: MCPServer, runtime: Runtime) -> None:
             model_id = started.get("model_id") or model
             state = started.get("status") or "downloading"
             while state == "downloading" and time.monotonic() < deadline:
-                info = await client.get_model(model_id)
+                # A status request that outlasts the wait (plus a short grace)
+                # is abandoned: the download carries on at the server and the
+                # answer is "still downloading", not an error.
+                allowed = max(deadline - time.monotonic(), _STATUS_GRACE_SECONDS)
+                try:
+                    info = await asyncio.wait_for(
+                        client.get_model(model_id), timeout=allowed
+                    )
+                except TimeoutError:
+                    break
                 state = info.status or state
                 if state != "downloading":
                     break
                 await ctx.report_progress(
                     float(info.download_progress or 0), 100.0, "downloading"
                 )
-                await asyncio.sleep(_POLL_SECONDS)
+                await asyncio.sleep(
+                    min(_POLL_SECONDS, max(0.0, deadline - time.monotonic()))
+                )
         except GATEWAY_ERRORS as exc:
             raise runtime.error(exc) from exc
 

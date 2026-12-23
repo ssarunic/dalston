@@ -447,6 +447,24 @@ class TestJobsAndModels:
             )
         assert not result.is_error and "still downloading" in _text(result)
 
+    async def test_pull_model_stalled_status_does_not_outlast_the_wait(
+        self, gateway, tmp_path
+    ) -> None:
+        gateway.models = [{"id": "org/model", "status": "downloading"}]
+
+        async def stalled(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET" and request.url.path.startswith("/v1/models/"):
+                await asyncio.sleep(30)
+            return gateway.handler(request)
+
+        async with Client(_server(gateway, tmp_path, handler=stalled)) as client:
+            started = time.monotonic()
+            result = await client.call_tool(
+                "pull_model", {"model": "whisper-turbo", "wait_seconds": 1}
+            )
+        assert time.monotonic() - started < 6
+        assert not result.is_error and "still downloading" in _text(result)
+
     async def test_pull_unknown_model_shows_suggestions(
         self, gateway, tmp_path
     ) -> None:
