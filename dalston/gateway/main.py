@@ -81,7 +81,8 @@ async def _ensure_admin_key_exists() -> None:
     """
 
     settings = get_settings()
-    if settings.runtime_mode == "lite":
+    if settings.runtime_mode == "lite" and settings.security_mode == "none":
+        # Local, auth-free server: there is nothing to protect with a key.
         logger.info("skip_admin_key_bootstrap_lite_mode")
         return
 
@@ -286,7 +287,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Dalston",
     description="Modular, self-hosted audio transcription server",
-    version="0.1.0",
+    version=dalston.__version__,
     lifespan=lifespan,
 )
 
@@ -350,7 +351,7 @@ async def root():
     """Root endpoint with API info."""
     return {
         "name": "Dalston",
-        "version": "0.1.0",
+        "version": dalston.__version__,
         "docs": "/docs",
     }
 

@@ -223,7 +223,9 @@ def test_nemo_model_yaml_declares_streaming_by_decoder(
     import yaml
 
     root = Path(__file__).resolve().parents[2]
-    data = yaml.safe_load((root / "models" / f"{yaml_name}.yaml").read_text())
+    data = yaml.safe_load(
+        (root / "dalston" / "catalog" / "models" / f"{yaml_name}.yaml").read_text()
+    )
     caps = data.get("capabilities", {})
 
     assert caps.get("native_streaming") is expected, (

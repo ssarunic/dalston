@@ -711,9 +711,9 @@ python -m dalston.tools.validate_engine --all
 The engine and model catalogs are generated from YAML files at build time:
 
 ```bash
-# Generate from models/*.yaml and engines/*/engine.yaml
+# Generate from engines/*/engine.yaml
+# (model definitions live in dalston/catalog/models/*.yaml and are read at runtime)
 python scripts/generate_catalog.py \
-  --models-dir models/ \
   --engines-dir engines/ \
   --output dalston/orchestrator/generated_catalog.json
 ```

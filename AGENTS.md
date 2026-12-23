@@ -8,7 +8,7 @@
 - `cli/`: Python CLI package (`dalston_cli`) with its own tests.
 - `sdk/`: Python SDK package (`dalston_sdk`) with its own tests.
 - `web/`: React + TypeScript admin console.
-- `docs/`, `infra/`, `docker/`, `alembic/`: architecture docs, deployment scripts, container files, and DB migrations.
+- `docs/`, `infra/`, `docker/`: architecture docs, deployment scripts and container files. DB migrations are in `dalston/db/migrations/`.
 
 ## Build, Test, and Development Commands
 
@@ -68,7 +68,7 @@
 ## Security & Configuration Tips
 
 - Copy from `.env.example`; never commit real secrets or API keys.
-- Validate migrations in `alembic/versions/` and document config changes in `docs/` when relevant.
+- Validate migrations in `dalston/db/migrations/versions/` and document config changes in `docs/` when relevant.
 
 ## API Modes
 

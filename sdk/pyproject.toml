@@ -4,18 +4,18 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dalston-sdk"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Python SDK for Dalston transcription server"
 readme = "README.md"
-requires-python = ">=3.10"
-license = "MIT"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
     "Typing :: Typed",
 ]
@@ -33,11 +33,14 @@ dev = [
     "mypy>=1.9",
 ]
 
+[tool.hatch.version]
+path = "dalston_sdk/_version.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["dalston_sdk"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]
@@ -45,7 +48,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 strict = true
 
 [tool.pytest.ini_options]

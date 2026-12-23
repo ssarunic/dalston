@@ -1,0 +1,140 @@
+name: Release
+
+# A `v*` tag builds the three packages and the lite image, proves that both
+# transcribe real audio, and only then publishes. Nothing is published if a
+# smoke job fails.
+#
+# One-time setup, outside this file:
+#   - PyPI: register `dalston`, `dalston-sdk` and `dalston-cli` with trusted
+#     publishing for this repository, workflow `release.yml`, environment `pypi`.
+#   - GitHub: create the `pypi` environment.
+# No PyPI token is stored in the repository.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  SMOKE_MODEL: Systran/faster-whisper-tiny
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  smoke-packages:
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Tag matches package versions
+        run: python3 scripts/check_versions.py --tag "$GITHUB_REF_NAME"
+
+      - name: Build packages
+        run: scripts/build_packages.sh dist
+
+      - name: Install the built packages and transcribe
+        env:
+          SMOKE_WHEEL_DIR: dist
+        run: scripts/first_run_smoke.sh
+
+  smoke-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build lite image
+        run: docker build -f docker/Dockerfile.lite -t dalston:lite .
+
+      - name: Transcribe through the image
+        run: scripts/lite_image_smoke.sh dalston:lite
+
+  publish-pypi:
+    needs: [smoke-packages, smoke-image]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write  # PyPI trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Tag matches package versions
+        run: python3 scripts/check_versions.py --tag "$GITHUB_REF_NAME"
+
+      - name: Build packages
+        run: scripts/build_packages.sh dist
+
+      # dalston-cli depends on the other two, so it goes last.
+      - name: Publish dalston-sdk
+        run: uv publish --trusted-publishing always dist/dalston_sdk-*
+
+      - name: Publish dalston
+        run: uv publish --trusted-publishing always dist/dalston-*
+
+      - name: Publish dalston-cli
+        run: uv publish --trusted-publishing always dist/dalston_cli-*
+
+  publish-image:
+    needs: [smoke-packages, smoke-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable arm64 emulation
+        run: docker run --privileged --rm tonistiigi/binfmt --install arm64
+
+      - name: Build and push (amd64 + arm64)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          MINOR="${VERSION%.*}"
+          docker buildx create --use
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -f docker/Dockerfile.lite \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:$MINOR" -t "$IMAGE:lite" \
+            --push .
+          {
+            echo "### Image pushed"
+            echo "- \`$IMAGE:$VERSION\`"
+            echo "- \`$IMAGE:$MINOR\`"
+            echo "- \`$IMAGE:lite\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: [publish-pypi, publish-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create release from the changelog section
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 scripts/changelog_section.py "$VERSION" > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md

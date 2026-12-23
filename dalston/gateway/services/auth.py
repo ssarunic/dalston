@@ -54,6 +54,15 @@ class Scope(StrEnum):
 DEFAULT_SCOPES = [Scope.JOBS_READ, Scope.JOBS_WRITE, Scope.REALTIME]
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Treat a naive timestamp as UTC.
+
+    SQLite (lite mode) returns naive datetimes for timezone-aware columns;
+    PostgreSQL returns aware ones.
+    """
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 @dataclass
 class APIKey:
     """API key data structure."""
@@ -78,7 +87,7 @@ class APIKey:
     @property
     def is_expired(self) -> bool:
         """Check if key has expired."""
-        return datetime.now(UTC) > self.expires_at
+        return datetime.now(UTC) > _as_utc(self.expires_at)
 
     def has_scope(self, scope: Scope) -> bool:
         """Check if key has the specified scope or admin scope."""
@@ -124,7 +133,7 @@ class SessionToken:
     @property
     def is_expired(self) -> bool:
         """Check if token has expired."""
-        return datetime.now(UTC) > self.expires_at
+        return datetime.now(UTC) > _as_utc(self.expires_at)
 
     def has_scope(self, scope: Scope) -> bool:
         """Check if token has the specified scope."""

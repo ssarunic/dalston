@@ -33,6 +33,9 @@ from a clean machine to the first transcript. It covers batch transcription
 with faster-whisper models on CPU. For real-time, diarization, GPU engines and
 the web console, use the Docker stack below.
 
+From release v0.2.0 on, the same thing without a checkout is
+`uv tool install "dalston-cli[local]"`; see [Installation](installation.md).
+
 ---
 
 ## Before you start

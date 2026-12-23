@@ -5,7 +5,8 @@
 > "audio sitting on disk" to "transcript on stdout."
 
 ```bash
-pip install -e ./sdk -e ./cli
+pip install "dalston-cli[local]"    # from release v0.2.0; see installation.md
+pip install -e ./sdk -e ./cli       # from a checkout
 ```
 
 The CLI is built on Typer. Run `dalston --help` for the auto-generated tour.

@@ -21,7 +21,7 @@ dalston/
 ├── tests/                   Unit, integration, e2e, web, and benchmark tests
 ├── docker/                  Control-plane and engine base Dockerfiles
 ├── infra/                   Cloud templates and deployment scripts
-├── alembic/                 Distributed PostgreSQL migrations
+├── alembic.ini              Alembic CLI config (scripts: dalston/db/migrations/)
 ├── docs/                    Guides, current references, ADRs, and history
 ├── scripts/                 Validation, compatibility, and operations scripts
 ├── docker-compose.yml       Local distributed composition

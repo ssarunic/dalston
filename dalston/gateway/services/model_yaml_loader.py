@@ -25,8 +25,7 @@ def _get_default_models_dir() -> Path:
 
     Checks these locations in order:
     1. DALSTON_MODELS_DIR environment variable
-    2. /app/models (Docker container path)
-    3. Relative to repo root (for local development)
+    2. The catalog shipped inside the package (dalston/catalog/models)
     """
     import os
 
@@ -35,15 +34,10 @@ def _get_default_models_dir() -> Path:
     if env_path:
         return Path(env_path)
 
-    # Docker container path
-    docker_path = Path("/app/models")
-    if docker_path.exists():
-        return docker_path
+    # Packaged catalog: works from a checkout, a wheel and a container alike.
+    from dalston.catalog import MODELS_DIR
 
-    # Local development: relative to repo root
-    # dalston/gateway/services/model_yaml_loader.py: parents[0]=services,
-    # [1]=gateway, [2]=dalston, [3]=repo root.
-    return Path(__file__).parents[3] / "models"
+    return MODELS_DIR
 
 
 DEFAULT_MODELS_DIR = _get_default_models_dir()
@@ -79,7 +73,7 @@ def load_model_yamls(models_dir: Path | None = None) -> list[ModelYAMLEntry]:
     """Load and validate all model YAML files.
 
     Args:
-        models_dir: Directory containing model YAMLs. Defaults to repo/models/
+        models_dir: Directory containing model YAMLs. Defaults to the packaged catalog
 
     Returns:
         List of parsed model entries

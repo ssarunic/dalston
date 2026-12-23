@@ -69,7 +69,7 @@ Errors: 400 unknown model / bad upload, 503 inference queue full,
 
 Model keys are the FluidAudio Hugging Face repo ids on purpose: Dalston's
 transcribe stage hands engines the registry model's `source`, and the
-`models/fluidaudio-*.yaml` entries set `source` to these strings.
+`dalston/catalog/models/fluidaudio-*.yaml` entries set `source` to these strings.
 
 ## Concurrency
 

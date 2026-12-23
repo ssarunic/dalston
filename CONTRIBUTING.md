@@ -43,6 +43,26 @@ By default tests target `http://localhost:8000`. Override with:
 PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test tests/web
 ```
 
+## Releasing
+
+`dalston`, `dalston-sdk` and `dalston-cli` are released together with one
+version, along with the `lite` Docker image.
+
+1. Set the new version in `dalston/__init__.py`, `sdk/dalston_sdk/_version.py`
+   and `cli/dalston_cli/__init__.py`, and in the two `~=` pins in
+   `cli/pyproject.toml`. `python scripts/check_versions.py` confirms they agree.
+2. Add a section for the version to `CHANGELOG.md`, written for users.
+3. Merge to `main`, then tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The tag starts `.github/workflows/release.yml`. It installs the built packages
+into a clean environment on Linux and macOS and transcribes a real file,
+does the same through the Docker image, and only then publishes to PyPI
+(trusted publishing, no stored token), pushes the image and creates the GitHub
+release from the changelog section. If a smoke job fails, nothing is published.
+
+A release goes out about every two weeks if `main` is green, whether or not a
+milestone finished.
+
 ## Pull Requests
 
 - Create a branch from `main`

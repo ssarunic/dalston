@@ -9,7 +9,8 @@
         health clean clean-local validate docs-check test lint test-openai-sdk-live \
         test-elevenlabs-sdk-live test-e2e runtime-freshness runtime-freshness-required \
         sync-test-stack docker-gc-soft docker-gc-hard docker-gc-auto \
-        install-hooks first-run-smoke
+        install-hooks first-run-smoke build-packages release-smoke build-lite \
+        run-lite lite-image-smoke
 
 # Python interpreter used for pytest-driven targets.
 # Prefer local virtualenv when present for consistent dependency resolution.
@@ -57,6 +58,11 @@ help:
 	@echo "  make sync-test-stack - Rebuild currently running services with current git revision"
 	@echo "  make docker-gc-auto  - Docker GC with soft/hard auto escalation"
 	@echo "  make first-run-smoke - Clean install + README first command, real model"
+	@echo "  make build-packages  - Build the three Python packages into dist/"
+	@echo "  make release-smoke   - Install built wheels in a clean venv and transcribe"
+	@echo "  make build-lite      - Build the single-container lite image"
+	@echo "  make run-lite        - Run the lite image on port 8000"
+	@echo "  make lite-image-smoke - Build the lite image and transcribe through it"
 	@echo "  make lint            - Run linters (ruff, mypy)"
 	@echo "  make validate        - Validate compose configurations"
 	@echo "  make docs-check      - Validate docs against OpenAPI, CLI, links, snippets, and generated config"
@@ -271,6 +277,27 @@ test:
 # Run the README first command in a fresh virtualenv with a real model (M106)
 first-run-smoke:
 	scripts/first_run_smoke.sh
+
+# Build sdist + wheel for dalston, dalston-sdk and dalston-cli into dist/ (M107)
+build-packages:
+	python3 scripts/check_versions.py
+	scripts/build_packages.sh dist
+
+# Install the built wheels into a clean venv and transcribe, outside the repo
+release-smoke: build-packages
+	SMOKE_WHEEL_DIR=dist scripts/first_run_smoke.sh
+
+# Build the single-container lite image (CPU)
+build-lite:
+	docker build -f docker/Dockerfile.lite -t dalston:lite .
+
+# Run the lite image on port 8000 with a named data volume
+run-lite:
+	docker run --rm -p 8000:8000 -v dalston-lite-data:/data dalston:lite
+
+# Build the lite image and transcribe one file through it
+lite-image-smoke: build-lite
+	scripts/lite_image_smoke.sh dalston:lite
 
 # Run end-to-end suite with runtime freshness and disk guards
 test-e2e: runtime-freshness-required docker-gc-auto

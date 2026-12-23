@@ -20,8 +20,6 @@ on:
       - 'web/**'
       - 'docker/Dockerfile.gateway'
       - 'pyproject.toml'
-      - 'alembic/**'
-      - 'models/**'
     tags: ['v*']
   workflow_dispatch:
 

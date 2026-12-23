@@ -140,8 +140,34 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-${{ runner.os }}-${{ env.SMOKE_MODEL }}
 
-      - name: First-run smoke test
+      - name: Check package versions agree
+        run: python3 scripts/check_versions.py
+
+      - name: Build wheels
+        run: scripts/build_packages.sh dist
+
+      # The path a user takes: install the built packages, run outside the repo.
+      - name: First-run smoke test (built wheels)
+        env:
+          SMOKE_WHEEL_DIR: dist
         run: scripts/first_run_smoke.sh
+
+      # The path a contributor takes: editable install from the checkout.
+      - name: First-run smoke test (editable checkout)
+        if: runner.os == 'Linux'
+        run: scripts/first_run_smoke.sh
+
+  lite-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build lite image
+        run: docker build -f docker/Dockerfile.lite -t dalston:lite .
+
+      - name: Transcribe through the image
+        run: scripts/lite_image_smoke.sh dalston:lite
 
   test:
     runs-on: ubuntu-latest
