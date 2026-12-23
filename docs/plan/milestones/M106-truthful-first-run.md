@@ -18,7 +18,7 @@
 
 | Scenario | Current | After M106 |
 | -------- | ------- | ---------- |
-| `dalston transcribe file.wav` with no `--model` on a fresh checkout | The CLI asks the server for `distil-small`. That name exists only in `cli/dalston_cli/bootstrap/settings.py` and in tests that use fakes; `ModelRegistryService.get_model` is an exact-id lookup and no file in `models/` has that id. Expected result is "Model 'distil-small' is not registered on this server" (to be confirmed in 106.1) | Default model is a real catalog entry and a test fails if it ever stops being one |
+| `dalston transcribe file.wav` with no `--model` on a fresh checkout | Fails with HTTP 500 (reproduced 2026-12-23, see 106.1). The default name `distil-small` is never used: the CLI skips model ensure, lite mode drops the requested model, and the engine falls back to its own default, `large-v3-turbo` | Succeeds; the default model is a real catalog entry, the requested model is honoured, and a test fails if either stops being true |
 | A change breaks the lite first-run path | Nothing notices. CI runs `pytest -m 'not e2e and not benchmark'` with fakes; no workflow starts a server | A CI job installs the packages, runs the README command against a real audio file, and fails the build if no transcript comes back |
 | "How long does first run take?" | Unknown. The quickstart says 2–3 minutes for the Docker path, unmeasured | Each CI run prints seconds from install start to transcript, cold and warm |
 | Newcomer reads `CLAUDE.md`, `Makefile`, `pyproject.toml` | References to a `session_router` package that no longer exists, an `llm-cleanup` engine that was never built, a `dalston/schemas/` described as Pydantic schemas | Stale references removed |
@@ -49,38 +49,68 @@ of dead code is something a new contributor has to work out is dead.
 
 **Deliverables:**
 
-On a clean Linux container and a clean macOS machine, with no Docker, follow
-the README exactly and write down every failure and every manual step. Known
-suspects to confirm or clear:
+A first pass was run on 2026-12-23 in a Linux container (Python 3.12 venv,
+`pip install -e ".[gateway,orchestrator]" -e ./sdk -e ./cli`, then the README
+command with `DALSTON_SECURITY_MODE=none`). The server started and the job
+failed with HTTP 500. Peeling the failures one at a time:
 
-1. `DEFAULT_MODEL = "distil-small"` does not resolve (see Outcomes).
-2. `preflight.py` requires `uvicorn` on `PATH` and tells the user to run
-   `pip install -e ".[gateway]"`, which presumes a repo checkout.
-3. `lite_transcribe_engine_ref` in `dalston/config.py` is the repo-relative
-   path `engines/stt-transcribe/faster-whisper/batch_engine.py:...`, so the
-   server must be started from the repo root. (Fixed properly in M107; here
-   only documented.)
-4. The lite diarize default points at `nemo-msdd`, which the compose file calls
+1. **Engine dependencies are not installed by any extra.** First error:
+   `No module named 'numpy'` from the venv executor. The engine needs
+   `engines/stt-transcribe/faster-whisper/requirements.txt`, which includes
+   `torch` and `torchaudio`.
+2. **Model source defaults to S3 in lite mode.** Next error:
+   `DALSTON_MODEL_SOURCE=s3 but DALSTON_S3_BUCKET is not set`
+   (`dalston/engine_sdk/model_storage.py` defaults to `s3`). Lite must default
+   to `hf` or `auto`.
+3. **The requested model is dropped.** The engine logs
+   `Unknown fields in TranscriptionRequest config (ignored): [... 'model_transcribe' ...]`
+   and uses `FasterWhisperBatchEngine.DEFAULT_MODEL = "large-v3-turbo"`. So
+   `--model` has no effect in lite mode, and first run downloads a large model.
+4. **Model ensure is skipped.** The CLI prints
+   `Bootstrap: distributed mode, skipping model auto-ensure for 'distil-small'`
+   although the server it just started is in lite mode. That is why the
+   non-existent `distil-small` id never produces a "not registered" error.
+5. With `DALSTON_MODEL_SOURCE=hf` the run reached the model download; the test
+   environment blocks huggingface.co, so nothing past that point is verified.
+
+Also seen: a `runpy` RuntimeWarning from `venv_executor` on every run, and the
+whole engine stderr is returned to the client inside the 500 body.
+
+Still to do in this step: repeat on a clean macOS machine and on Linux with
+network access to the model host, and confirm these further suspects:
+
+1. `preflight.py` tells the user to run `pip install -e ".[gateway]"`, which
+   presumes a repo checkout.
+2. `lite_transcribe_engine_ref` in `dalston/config.py` is a repo-relative path,
+   so the server must be started from the repo root. (Fixed properly in M107;
+   here only documented.)
+3. The lite diarize default points at `nemo-msdd`, which the compose file calls
    legacy.
 
 The report is the input for 106.2 and for M107.
 
 ---
 
-### 106.2: Fix the default model
+### 106.2: Fix the default model and honour `--model` in lite
 
 **Files modified:**
 
 - `cli/dalston_cli/bootstrap/settings.py` — `DEFAULT_MODEL` becomes the id of an existing `models/*.yaml` entry
-- `cli/dalston_cli/commands/transcribe.py` — remove the `-m fast` example unless the alias exists (M108 adds it)
+- `cli/dalston_cli/commands/transcribe.py` — detect a lite local server correctly so model ensure runs; remove the `-m fast` example unless the alias exists (M108 adds it)
+- `dalston/orchestrator/lite_main.py` — pass the resolved model to the engine as `loaded_model_id` instead of an ignored `model_transcribe` field
+- `dalston/engine_sdk/model_storage.py` (or lite settings) — model source defaults to Hugging Face when `DALSTON_MODE=lite`
+- `dalston/gateway/api/v1/transcription.py` — lite failures return a short message; engine stderr goes to the log, not the response body
 - `tests/unit/test_cli_model_bootstrap.py` — replace the hard-coded `distil-small` strings
 - `tests/unit/test_default_model_in_catalog.py` *(new)*
+- `tests/integration/test_lite_model_selection.py` *(new)* — the model the engine loads is the model that was requested
 
 **Deliverables:**
 
 Pick the default by measurement, not taste: the smallest catalog model that
 gives a usable English transcript on CPU for the bundled `tests/audio` files.
-`Systran/faster-whisper-base` is the likely answer.
+`Systran/faster-whisper-base` is the likely answer. The engine's own
+`large-v3-turbo` fallback stays for the container path but must not be what a
+first-time laptop user downloads.
 
 ```python
 def test_cli_default_model_is_in_catalog() -> None:
@@ -88,7 +118,10 @@ def test_cli_default_model_is_in_catalog() -> None:
     assert DEFAULT_MODEL in ids
 ```
 
-M108 later replaces the full id with a short name; the test stays.
+Until M107 adds a `lite` extra, the README must list the engine requirements
+install step explicitly, because no extra installs them.
+
+M108 later replaces the full id with a short name; the tests stay.
 
 ---
 
@@ -201,6 +234,7 @@ make docs-check
 
 - [ ] First-run audit report written from a clean Linux and a clean macOS run
 - [ ] CLI default model resolves on a fresh lite server; catalog test in place
+- [ ] `--model` is honoured in lite mode; lite model source defaults to Hugging Face
 - [ ] `first-run` CI job green on Linux and macOS and required for merge
 - [ ] Cold and warm time-to-first-transcript visible in the job summary
 - [ ] `session-router` extra, shims, `tmp/`, `debug/`, root `PLAN.md` removed

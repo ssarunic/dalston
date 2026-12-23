@@ -76,10 +76,10 @@ git tag v0.2.0
 
 **Deliverables:**
 
-Before any code: confirm the PyPI names `dalston`, `dalston-sdk` and
-`dalston-cli` are available or already owned by the project, and register them
-with trusted publishing bound to this repository. If `dalston` is taken, choose
-the fallback name now, because it appears in every install command.
+As of 2026-12-23 the names `dalston`, `dalston-sdk`, `dalston-cli` and
+`dalston-mcp` are all unclaimed on PyPI (the JSON API returns 404 for each).
+Register them first, before any other work, with trusted publishing bound to
+this repository; an unclaimed name can be taken by anyone in the meantime.
 
 ---
 
@@ -101,7 +101,8 @@ the fallback name now, because it appears in every install command.
 [project.optional-dependencies]
 lite = [
     "dalston[gateway,orchestrator,engine-sdk]",
-    "faster-whisper>=1.1",
+    "faster-whisper>=1.2.1",
+    "numpy>=2.4.6",
 ]
 ```
 
@@ -110,7 +111,9 @@ Diarization is **not** in `lite`: the current lite diarize default is
 out of the first-run path until a lighter default exists.
 
 Record the installed size of `dalston[lite]` in a clean venv. Target: no
-PyTorch. If an import chain in `dalston/engine_sdk` pulls torch at module
+PyTorch. Today the engine's `requirements.txt` lists `torch` and `torchaudio`
+"for GPU support, model handling, and Silero VAD"; faster-whisper itself runs
+on CTranslate2, so the work is to find what in the batch path truly needs them. If an import chain in `dalston/engine_sdk` pulls torch at module
 import time, make that import lazy.
 
 ---

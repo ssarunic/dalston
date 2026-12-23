@@ -22,7 +22,7 @@
 | Transcribe with a named model | `--model Systran/faster-whisper-base`; the help text advertises `-m fast`, which is not implemented | `--model whisper-base`; `fast`, `balanced` and `accurate` resolve to real models |
 | Native API `model` field | Exact registry id only (`ModelRegistryService.get_model` is an equality lookup) | Id or alias; the response reports the canonical id |
 | List models | Ids are a mix of HF paths and internal names | A `name` column with the short name first, id second |
-| Latest Whisper | No turbo entry in `models/` | `whisper-turbo` available, CPU-capable |
+| Latest Whisper | Turbo is the faster-whisper engine's hidden fallback but has no entry in `models/`, so it cannot be listed, pulled or chosen | `whisper-turbo` available, CPU-capable |
 | Adding a model to an existing engine | YAML file with a full id | Same YAML, plus one `aliases:` line |
 
 ---
@@ -174,7 +174,10 @@ older CLI new names.
 **Deliverables:**
 
 A config-only addition for the existing `faster-whisper` engine, aliased
-`whisper-turbo`. Confirm the CTranslate2 source repository against
+`whisper-turbo`. The engine already uses `large-v3-turbo` as its built-in
+fallback (`FasterWhisperBatchEngine.DEFAULT_MODEL`), so the weights load today;
+what is missing is the catalog entry that makes the model listable, pullable
+and selectable by name. Confirm the CTranslate2 source repository against
 faster-whisper's own model map at implementation time rather than copying one
 from memory. `rtf_gpu` and `rtf_cpu` are filled from a measured run, with the
 hardware noted in a comment, not estimated.
