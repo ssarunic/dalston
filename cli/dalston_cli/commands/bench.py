@@ -10,6 +10,7 @@ from typing import Annotated
 
 import typer
 from dalston_sdk.exceptions import DalstonError
+from rich.markup import escape
 
 from dalston_cli import __version__
 from dalston_cli.bench import datasets, report
@@ -109,7 +110,8 @@ def run(
                 "license": spec.license,
             }
     except (datasets.DatasetError, LocalServerError) as exc:
-        error_console.print(f"[red]Error:[/red] {exc}")
+        # Escaped: Rich would read "[bench]" in the install hint as markup.
+        error_console.print(f"[red]Error:[/red] {escape(str(exc))}")
         raise typer.Exit(code=1) from None
     dataset_info["subset"] = "all" if limit <= 0 else f"first {len(samples)} by id"
 
@@ -134,7 +136,9 @@ def run(
             with contextlib.suppress(DalstonError):
                 aliases = client.get_model(measured.model).aliases
         except (BenchmarkError, DalstonError) as exc:
-            error_console.print(f"[red]Error:[/red] {model}: {exc}")
+            error_console.print(
+                f"[red]Error:[/red] {escape(model)}: {escape(str(exc))}"
+            )
             failed = True
             continue
 
