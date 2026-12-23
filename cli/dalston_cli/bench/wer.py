@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 NORMALIZER = "basic-en-v1"
 
-# Written forms that speech-to-text models produce where reference transcripts
+# English only. Written forms that speech-to-text models produce where reference transcripts
 # spell the word out. Deliberately short: this is not a number or date
 # normaliser, and digits are left as the model wrote them.
 _ABBREVIATIONS = {
@@ -23,19 +23,37 @@ _ABBREVIATIONS = {
     "st": "saint",
     "&": "and",
 }
-_KEEP = re.compile(r"[^a-z0-9' ]+")
 _EDGE_APOSTROPHE = re.compile(r"(^'+|'+$)")
 
 
+def _fold(char: str) -> str:
+    """Drop accents from Latin letters; leave every other script as written.
+
+    In other scripts the marks that Unicode calls "combining" are often the
+    vowels, so stripping them everywhere would change the words.
+    """
+    base = unicodedata.normalize("NFKD", char)
+    return base[0] if base[0].isascii() and base[0].isalpha() else char
+
+
+def _keep(char: str) -> bool:
+    """Letters, digits and the marks that belong to them, in any script."""
+    return char.isalnum() or char == "'" or unicodedata.category(char).startswith("M")
+
+
 def normalize(text: str) -> list[str]:
-    """Lowercase, strip accents and punctuation, expand a few abbreviations."""
-    text = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
-    text = "".join(c for c in text if not unicodedata.combining(c))
+    """Lowercase, strip punctuation and Latin accents, expand a few abbreviations.
+
+    Words are whatever is separated by spaces, in any script. That makes the
+    score meaningless for languages written without spaces between words.
+    """
+    text = unicodedata.normalize("NFC", text).lower().replace("’", "'")
+    text = "".join(_fold(c) for c in text)
     text = text.replace("&", " & ").replace("-", " ")
     words = []
     for raw in text.split():
         raw = raw.rstrip(".")
-        word = _ABBREVIATIONS.get(raw) or _KEEP.sub("", raw)
+        word = _ABBREVIATIONS.get(raw) or "".join(c for c in raw if _keep(c))
         word = _EDGE_APOSTROPHE.sub("", word)
         if word:
             words.append(word)

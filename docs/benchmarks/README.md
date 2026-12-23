@@ -73,7 +73,10 @@ Write a JSON-lines file with one object per recording:
 {"audio": "calls/0001.wav", "text": "thanks for calling how can i help"}
 ```
 
-Paths are relative to the file. Then:
+Paths are relative to the file. Words are compared in any script, but the
+normaliser's abbreviations are English, and the score assumes words are
+separated by spaces: it is not meaningful for Chinese, Japanese or Thai.
+Pass `--language` with the language code. Then:
 
 ```bash
 dalston bench run whisper-turbo --dataset my-calls.jsonl --label my-laptop --output my-results

@@ -40,6 +40,17 @@ class TestNormalize:
     def test_empty(self) -> None:
         assert normalize("  ... ") == []
 
+    def test_other_scripts_keep_their_words(self) -> None:
+        assert normalize("Привет, мир!") == ["привет", "мир"]
+        assert normalize("Γειά σου Κόσμε") == ["γειά", "σου", "κόσμε"]
+        # Combining vowel signs are part of the word, not accents to strip.
+        assert normalize("नमस्ते दुनिया।") == ["नमस्ते", "दुनिया"]
+        assert normalize("краткий") != normalize("краткии")
+
+    def test_wrong_text_in_another_script_is_not_a_perfect_score(self) -> None:
+        errors = score("привет мир", "совсем другой текст")
+        assert errors.reference_words == 2 and errors.wer >= 1.0
+
 
 class TestCountErrors:
     def test_identical(self) -> None:
@@ -180,6 +191,11 @@ class TestRunner:
         client = _FakeClient({"a": "one"})
         with pytest.raises(BenchmarkError, match="b: transcription failed: decode"):
             run_model(client, "m", samples)
+
+    def test_reference_without_words_is_an_error(self, tmp_path) -> None:
+        samples = _samples(tmp_path, {"a": "... !!!"})
+        with pytest.raises(BenchmarkError, match="no words after normalisation"):
+            run_model(_FakeClient({"a": "anything at all"}), "m", samples)
 
     def test_missing_duration_is_an_error(self, tmp_path) -> None:
         samples = _samples(tmp_path, {"a": "ONE"})

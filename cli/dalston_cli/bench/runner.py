@@ -102,7 +102,14 @@ def run_model(
             raise BenchmarkError(
                 f"{sample.id}: the server did not report the audio duration"
             )
-        result.errors += score(sample.reference, job.transcript.text)
+        errors = score(sample.reference, job.transcript.text)
+        if errors.reference_words == 0:
+            # Nothing to compare against would score as a perfect 0%.
+            raise BenchmarkError(
+                f"{sample.id}: the reference transcript has no words after "
+                "normalisation, so it cannot be scored"
+            )
+        result.errors += errors
         result.audio_seconds += duration
         result.processing_seconds += elapsed
         result.per_sample_rtf.append(elapsed / duration)
