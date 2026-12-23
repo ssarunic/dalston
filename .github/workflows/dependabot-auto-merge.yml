@@ -1,6 +1,11 @@
 name: Dependabot auto-merge
 
-on: pull_request_target
+# `pull_request`, not `pull_request_target`: GitHub blocks pull_request_target
+# on public repositories by default (every run since 2026-12-07 ended in
+# "Startup failure"). For Dependabot PRs the GITHUB_TOKEN is read-only by
+# default on `pull_request`; the `permissions` block below raises it. This job
+# never checks out or runs PR code.
+on: pull_request
 
 permissions:
   contents: write
