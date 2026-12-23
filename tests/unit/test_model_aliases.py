@@ -297,3 +297,39 @@ class TestLiteRegistrySeeding:
 
         assert events[:2] == ["seed-start", "seed-done"]
         assert sorted(events[2:]) == ["first", "second"]
+
+    async def test_failed_seed_is_retried(self, monkeypatch) -> None:
+        import asyncio
+        from contextlib import asynccontextmanager
+        from types import SimpleNamespace
+
+        from dalston.gateway import dependencies
+        from dalston.gateway.services import model_registry
+
+        attempts: list[int] = []
+
+        async def flaky_seed(self, session):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise RuntimeError("database is locked")
+
+        @asynccontextmanager
+        async def fake_session():
+            yield object()
+
+        monkeypatch.setattr(
+            model_registry.ModelRegistryService, "seed_from_yamls", flaky_seed
+        )
+        monkeypatch.setattr(dependencies, "async_session", fake_session)
+        monkeypatch.setattr(
+            dependencies, "_get_settings", lambda: SimpleNamespace(runtime_mode="lite")
+        )
+        monkeypatch.setattr(dependencies, "_lite_registry_seeded", False)
+        monkeypatch.setattr(dependencies, "_lite_registry_seed_lock", asyncio.Lock())
+
+        await dependencies._seed_lite_registry_once()
+        assert dependencies._lite_registry_seeded is False
+        await dependencies._seed_lite_registry_once()
+        assert dependencies._lite_registry_seeded is True
+        await dependencies._seed_lite_registry_once()
+        assert len(attempts) == 2

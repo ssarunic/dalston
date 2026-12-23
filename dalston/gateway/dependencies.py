@@ -163,7 +163,9 @@ async def _seed_lite_registry_once() -> None:
             async with async_session() as session:
                 await ModelRegistryService().seed_from_yamls(session)
         except Exception as exc:  # noqa: BLE001 - the registry is optional in lite mode
+            # Not marked as seeded: the next request tries again.
             logger.warning("lite_model_registry_seed_failed", error=str(exc))
+            return
         _lite_registry_seeded = True
 
 
