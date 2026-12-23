@@ -81,14 +81,16 @@ uv venv --quiet --python "$SMOKE_PYTHON" "$VENV"
 if [ -n "$SMOKE_WHEEL_DIR" ]; then
   SMOKE_WHEEL_DIR="$(cd "$SMOKE_WHEEL_DIR" && pwd)"
   cli_wheel="$(ls "$SMOKE_WHEEL_DIR"/dalston_cli-*.whl)"
-  # Our three packages come from the built files; everything else from PyPI.
+  mcp_wheel="$(ls "$SMOKE_WHEEL_DIR"/dalston_mcp-*.whl)"
+  # Our four packages come from the built files; everything else from PyPI.
   uv pip install --quiet --python "$VENV/bin/python" \
-    --find-links "$SMOKE_WHEEL_DIR" "${cli_wheel}[local]"
+    --find-links "$SMOKE_WHEEL_DIR" "${cli_wheel}[local]" "${mcp_wheel}[local]"
   # Run from an empty directory so nothing can be read from the checkout.
   mkdir -p "$WORK_DIR/cwd"
   cd "$WORK_DIR/cwd"
 else
-  uv pip install --quiet --python "$VENV/bin/python" -e ".[lite]" -e ./sdk -e ./cli
+  uv pip install --quiet --python "$VENV/bin/python" \
+    -e ".[lite]" -e ./sdk -e ./cli -e ./mcp
 fi
 t_installed="$(now)"
 
@@ -100,9 +102,21 @@ echo "==> Warm run (server already running, model cached)"
 transcribe_and_check "$WORK_DIR/warm.json"
 t_warm="$(now)"
 
+# The path an AI assistant takes: the MCP server over stdio. It is run twice:
+# against the server the CLI left running, and from nothing, where the first
+# tool call has to start the server itself.
+echo "==> MCP server (local server already running)"
+export DALSTON_SERVER="$SERVER_URL"
+"$VENV/bin/python" "$REPO_ROOT/scripts/mcp_smoke.py" "$SMOKE_AUDIO" "$SMOKE_MODEL"
+echo "==> MCP server (starts the local server itself)"
+"$VENV/bin/dalston" --server "$SERVER_URL" server stop >/dev/null 2>&1 || true
+"$VENV/bin/python" "$REPO_ROOT/scripts/mcp_smoke.py" "$SMOKE_AUDIO" "$SMOKE_MODEL"
+t_mcp="$(now)"
+
 install_s="$(elapsed "$t_start" "$t_installed")"
 cold_s="$(elapsed "$t_installed" "$t_cold")"
 warm_s="$(elapsed "$t_cold" "$t_warm")"
+mcp_s="$(elapsed "$t_warm" "$t_mcp")"
 total_s="$(elapsed "$t_start" "$t_cold")"
 
 summary="$(cat <<TABLE
@@ -111,6 +125,7 @@ summary="$(cat <<TABLE
 | Install | ${install_s} |
 | Cold first transcript | ${cold_s} |
 | Warm transcript | ${warm_s} |
+| MCP server, two runs | ${mcp_s} |
 | **Clean machine to first transcript** | **${total_s}** |
 TABLE
 )"

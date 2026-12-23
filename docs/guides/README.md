@@ -31,6 +31,7 @@ internals, schema specs, etc.), see [`docs/specs/`](../specs/).
 - **[22-using-the-web-console.md](22-using-the-web-console.md)** — every page, what it's for
 - **[23-using-the-cli.md](23-using-the-cli.md)** — `dalston transcribe`, `listen`, `jobs`, …
 - **[24-using-the-python-sdk.md](24-using-the-python-sdk.md)** — sync, async, real-time, webhooks
+- **[25-using-with-ai-agents.md](25-using-with-ai-agents.md)** — the MCP server: set-up, tools, what it can read
 
 ## Deployment references
 

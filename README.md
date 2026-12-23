@@ -51,6 +51,23 @@ docker run -p 8000:8000 -v dalston-data:/data ghcr.io/ssarunic/dalston:lite
 
 See [Installation](docs/guides/installation.md) for both channels, and [CHANGELOG.md](CHANGELOG.md) for what each release contains.
 
+### Use it from your AI assistant
+
+Dalston includes an MCP server. Add it to an assistant that supports MCP and ask it to transcribe a file; the audio stays on your machine.
+
+```json
+{
+  "mcpServers": {
+    "dalston": {
+      "command": "uvx",
+      "args": ["--from", "dalston-mcp[local]", "dalston-mcp"]
+    }
+  }
+}
+```
+
+See [Using Dalston from an AI assistant](docs/guides/25-using-with-ai-agents.md) for the tools, what the server may read, and how to run it from a checkout before v0.2.0 is published.
+
 ### What the local server does not do yet
 
 The single-process local mode covers batch transcription with faster-whisper models. Real-time streaming, GPU engines (Parakeet, Voxtral), the web console's fleet views, and multi-node scheduling need the full stack:

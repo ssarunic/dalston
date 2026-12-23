@@ -204,6 +204,8 @@ def _error_message(response: httpx.Response) -> Any:
         error = body.get("error")
         if isinstance(error, dict) and error.get("message"):
             return error["message"]
+        if isinstance(error, str) and body.get("message"):
+            return body["message"]
         if "detail" in body:
             return body["detail"]
     return response.text
