@@ -81,28 +81,42 @@ def register(server: MCPServer, runtime: Runtime) -> None:
             except PathNotAllowedError as exc:
                 raise ToolError(str(exc)) from exc
 
+        async def request() -> Job:
+            # Errors are turned into tool errors here, not by the caller: this
+            # may finish long after the tool call that started it returned.
+            try:
+                return await client.transcribe(
+                    file=file_path,
+                    audio_url=source if file_path is None else None,
+                    model=model or "auto",
+                    language=language or "auto",
+                    speaker_detection="diarize" if speakers else "none",
+                    lite_profile="speaker" if speakers else "core",
+                )
+            except GATEWAY_ERRORS as exc:
+                error = runtime.error(exc)
+                if speakers:
+                    error = ToolError(
+                        f"{error} Speaker labelling needs a diarization engine; "
+                        "the single-process local server does not include one. "
+                        "Retry with speakers=false, or use a full Dalston server."
+                    )
+                raise error from exc
+
+        # One budget covers both ways a server can be slow: answering the
+        # submission (the local server transcribes before it answers) and
+        # finishing a job it has queued.
+        budget = runtime.config.clamp_wait(wait_seconds)
+        started = time.monotonic()
+        pending_id, job = await runtime.submit(request(), budget)
+        if job is None:
+            return _pending_line(pending_id)
         try:
-            job = await client.transcribe(
-                file=file_path,
-                audio_url=source if file_path is None else None,
-                model=model or "auto",
-                language=language or "auto",
-                speaker_detection="diarize" if speakers else "none",
-                lite_profile="speaker" if speakers else "core",
-            )
-            job = await _wait(
-                runtime, ctx, str(job.id), runtime.config.clamp_wait(wait_seconds), job
-            )
+            remaining = max(0.0, budget - (time.monotonic() - started))
+            job = await _wait(runtime, ctx, str(job.id), remaining, job)
             return _describe(runtime, job, output)
         except GATEWAY_ERRORS as exc:
-            error = runtime.error(exc)
-            if speakers:
-                error = ToolError(
-                    f"{error} Speaker labelling needs a diarization engine; the "
-                    "single-process local server does not include one. Retry "
-                    "with speakers=false, or use a full Dalston server."
-                )
-            raise error from exc
+            raise runtime.error(exc) from exc
 
     @server.tool(
         title="Check a transcription job",
@@ -120,13 +134,21 @@ def register(server: MCPServer, runtime: Runtime) -> None:
         to read a job found with list_jobs.
 
         Args:
-            job_id: The id transcribe or list_jobs gave.
+            job_id: The id transcribe or list_jobs gave. An id that starts
+                with "pending-" is good for this session only.
             output: "text", "segments" or "srt", as for transcribe.
             wait_seconds: Wait up to this long for a running job to finish
                 before answering. 0 answers at once. Prefer a value such as 60
                 over calling repeatedly.
         """
         try:
+            if runtime.is_pending(job_id):
+                collected = await runtime.pending(
+                    job_id, runtime.config.clamp_wait(wait_seconds)
+                )
+                if collected is None:
+                    return _pending_line(job_id)
+                return _describe(runtime, runtime.remember(collected), output)
             job = await runtime.get_job(job_id)
             if wait_seconds > 0:
                 job = await _wait(
@@ -246,8 +268,16 @@ def register(server: MCPServer, runtime: Runtime) -> None:
         return f"{header}\n{text}"
 
 
+def _pending_line(pending_id: str | None) -> str:
+    return (
+        f"Still transcribing (id {pending_id}). The transcript is not ready "
+        f'yet. Call get_job(job_id="{pending_id}", wait_seconds=60) to wait '
+        "for it."
+    )
+
+
 async def _wait(
-    runtime: Runtime, ctx: Context, job_id: str, budget: int, job: Job
+    runtime: Runtime, ctx: Context, job_id: str, budget: float, job: Job
 ) -> Job:
     """Poll until the job finishes or the budget runs out. Never open-ended."""
     deadline = time.monotonic() + budget

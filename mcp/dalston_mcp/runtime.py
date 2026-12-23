@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 import httpx
 from dalston_sdk import AsyncDalston
@@ -23,14 +25,24 @@ GATEWAY_ERRORS = (DalstonError, httpx.HTTPError)
 #: Finished jobs remembered by this process, so a long transcript can be paged.
 RECENT_JOBS = 16
 
+#: The single-process local server transcribes inside the submit request and
+#: answers only when it is done, so that request can run as long as the
+#: recording takes. Generous on purpose; the tool call itself returns sooner.
+REQUEST_TIMEOUT_SECONDS = 6 * 3600.0
+
+#: Prefix of the ids handed out for submissions the server has not answered.
+PENDING_PREFIX = "pending-"
+
 
 class Runtime:
     """Shared by all tools of one MCP server process.
 
-    The only state is a small memory of finished jobs. The local server does
-    not store jobs by default (nothing is kept on disk unless retention is
-    asked for), so without it `get_transcript` could not read the rest of a
-    transcript that `transcribe` had to truncate.
+    The state is a small memory of finished jobs and the submissions still
+    in flight. The local server does not store jobs by default (nothing is
+    kept on disk unless retention is asked for), so without the first
+    `get_transcript` could not read the rest of a transcript that `transcribe`
+    had to truncate. It also answers a submission only when the transcript is
+    done, so without the second a tool call could not return before then.
     """
 
     def __init__(
@@ -45,6 +57,7 @@ class Runtime:
         self._ensure = ensure
         self._lock = asyncio.Lock()
         self._recent: OrderedDict[str, Job] = OrderedDict()
+        self._pending: dict[str, asyncio.Task[Job]] = {}
 
     async def client(self) -> AsyncDalston:
         """SDK client for a server that is up.
@@ -63,9 +76,48 @@ class Runtime:
             self._client = AsyncDalston(
                 base_url=self.config.server_url,
                 api_key=self.config.api_key,
-                timeout=600.0,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         return self._client
+
+    async def submit(
+        self, request: Coroutine[Any, Any, Job], budget: float
+    ) -> tuple[str | None, Job | None]:
+        """Run a submission, waiting at most ``budget`` seconds for the server.
+
+        Returns ``(None, job)`` when the server answered in time, otherwise
+        ``(pending_id, None)``: the request keeps running in this process and
+        `pending` collects it later.
+        """
+        task = asyncio.ensure_future(request)
+        done, _ = await asyncio.wait({task}, timeout=budget)
+        if done:
+            return None, task.result()
+        pending_id = f"{PENDING_PREFIX}{uuid.uuid4().hex[:8]}"
+        self._pending[pending_id] = task
+        return pending_id, None
+
+    def is_pending(self, job_id: str) -> bool:
+        return job_id.startswith(PENDING_PREFIX)
+
+    async def pending(self, pending_id: str, budget: float) -> Job | None:
+        """The answer to an earlier submission, or None if it is still running.
+
+        Raises what the submission raised. A collected submission is forgotten;
+        its job is then known by the id the server gave it.
+        """
+        task = self._pending.get(pending_id)
+        if task is None:
+            raise ToolError(
+                f"No transcription '{pending_id}' is running in this session. "
+                "It may have finished and been collected already, or the MCP "
+                "server was restarted. Transcribe the file again."
+            )
+        done, _ = await asyncio.wait({task}, timeout=budget)
+        if not done:
+            return None
+        del self._pending[pending_id]
+        return task.result()
 
     def remember(self, job: Job) -> Job:
         if job.status == JobStatus.COMPLETED and job.transcript is not None:

@@ -6,8 +6,11 @@ error mapping are exercised too.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import re
+import time
 from pathlib import Path
 
 import httpx
@@ -132,7 +135,8 @@ def audio(tmp_path: Path) -> Path:
 
 def _server(gateway: FakeGateway, allowed: Path, **config):
     sdk = AsyncDalston(base_url="http://dalston.test")
-    sdk._client = httpx.AsyncClient(transport=httpx.MockTransport(gateway.handler))
+    handler = config.pop("handler", gateway.handler)
+    sdk._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     cfg = Config(
         server_url="http://dalston.test",
         api_key=None,
@@ -225,6 +229,73 @@ class TestTranscribe:
         assert not result.is_error
         assert "still running" in text and "60% done" in text
         assert f'get_job(job_id="{JOB_ID}"' in text
+
+    async def test_slow_submission_returns_within_the_wait(
+        self, gateway, audio
+    ) -> None:
+        """The local server answers a submission only when the transcript is done."""
+        release = asyncio.Event()
+
+        async def slow(request: httpx.Request) -> httpx.Response:
+            if request.method == "POST":
+                await release.wait()
+            return gateway.handler(request)
+
+        server = _server(gateway, audio.parent, handler=slow)
+        async with Client(server) as client:
+            started = time.monotonic()
+            first = _text(
+                await client.call_tool(
+                    "transcribe", {"source": str(audio), "wait_seconds": 0}
+                )
+            )
+            assert time.monotonic() - started < 2
+            pending_id = re.search(r"pending-[0-9a-f]{8}", first).group(0)
+            assert f'get_job(job_id="{pending_id}", wait_seconds=60)' in first
+
+            still = _text(await client.call_tool("get_job", {"job_id": pending_id}))
+            assert "Still transcribing" in still
+
+            release.set()
+            done = _text(
+                await client.call_tool(
+                    "get_job", {"job_id": pending_id, "wait_seconds": 5}
+                )
+            )
+            assert "Sentence number 0." in done
+
+            # Collected: from here on the job goes by the server's id.
+            gone = await client.call_tool("get_job", {"job_id": pending_id})
+            assert gone.is_error and "Transcribe the file again" in _text(gone)
+            again = _text(await client.call_tool("get_transcript", {"job_id": JOB_ID}))
+            assert "Sentence number 0." in again
+
+    async def test_slow_submission_that_fails_reports_the_error(
+        self, gateway, audio
+    ) -> None:
+        release = asyncio.Event()
+        gateway.submit = {
+            "status_code": 400,
+            "error": {"code": "bad_audio", "message": "Cannot decode audio"},
+        }
+
+        async def slow(request: httpx.Request) -> httpx.Response:
+            if request.method == "POST":
+                await release.wait()
+            return gateway.handler(request)
+
+        async with Client(_server(gateway, audio.parent, handler=slow)) as client:
+            first = _text(
+                await client.call_tool(
+                    "transcribe", {"source": str(audio), "wait_seconds": 0}
+                )
+            )
+            pending_id = re.search(r"pending-[0-9a-f]{8}", first).group(0)
+            release.set()
+            result = await client.call_tool(
+                "get_job", {"job_id": pending_id, "wait_seconds": 5}
+            )
+        assert result.is_error and "Cannot decode audio" in _text(result)
 
     async def test_wait_reports_progress_then_finishes(self, gateway, audio) -> None:
         gateway.submit = _job("pending")
@@ -460,6 +531,23 @@ class TestPaths:
         with pytest.raises(PathNotAllowedError, match="hidden directory"):
             resolve_audio_path(str(key), [tmp_path])
         assert resolve_audio_path(str(key), [hidden]) == key.resolve()
+
+    def test_listed_hidden_directory_works_in_any_order(self, tmp_path) -> None:
+        hidden = tmp_path / ".recordings"
+        hidden.mkdir()
+        clip = hidden / "call.wav"
+        clip.write_bytes(b"x")
+        assert resolve_audio_path(str(clip), [tmp_path, hidden]) == clip.resolve()
+        assert resolve_audio_path(str(clip), [hidden, tmp_path]) == clip.resolve()
+
+    def test_listing_one_hidden_directory_does_not_open_another(self, tmp_path) -> None:
+        (tmp_path / ".recordings").mkdir()
+        nested = tmp_path / ".recordings" / ".cache"
+        nested.mkdir()
+        clip = nested / "call.wav"
+        clip.write_bytes(b"x")
+        with pytest.raises(PathNotAllowedError, match="hidden directory"):
+            resolve_audio_path(str(clip), [tmp_path, tmp_path / ".recordings"])
 
     def test_directory_is_not_a_file(self, audio) -> None:
         with pytest.raises(PathNotAllowedError, match="not a file"):

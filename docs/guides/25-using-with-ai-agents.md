@@ -64,7 +64,9 @@ or changing settings.
 ### Long recordings
 
 `transcribe` waits up to two minutes. If the recording is not finished by
-then it returns a job id, and the assistant continues with `get_job`. No call
+then it returns an id, and the assistant continues with `get_job`. With the
+local server that id starts with `pending-` and lasts until the assistant
+restarts the MCP server. No call
 is held open for more than ten minutes.
 
 A transcript longer than about 20,000 characters is cut at a segment boundary.

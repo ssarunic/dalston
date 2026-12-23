@@ -46,8 +46,8 @@ def resolve_audio_path(source: str, allowed_dirs: Iterable[Path]) -> Path:
         raise PathNotAllowedError(f"No such file: {source}") from None
 
     roots = _allowed_roots(allowed_dirs)
-    root = next((r for r in roots if real == r or r in real.parents), None)
-    if root is None:
+    matching = [r for r in roots if real == r or r in real.parents]
+    if not matching:
         listed = ", ".join(str(r) for r in roots) or "(none)"
         raise PathNotAllowedError(
             f"'{source}' is outside the directories this server may read "
@@ -56,11 +56,17 @@ def resolve_audio_path(source: str, allowed_dirs: Iterable[Path]) -> Path:
         )
 
     # Hidden directories (~/.ssh, ~/.config, ...) hold credentials, not
-    # recordings. They are readable only when allowed by name.
-    hidden = next(
-        (part for part in real.relative_to(root).parts[:-1] if part.startswith(".")),
-        None,
-    )
+    # recordings. They are readable only when allowed by name: some allowed
+    # directory must reach the file without passing through a hidden one.
+    # Every matching root is tried, so the order of the list does not matter.
+    hidden = None
+    for root in matching:
+        hidden = next(
+            (p for p in real.relative_to(root).parts[:-1] if p.startswith(".")),
+            None,
+        )
+        if hidden is None:
+            break
     if hidden is not None:
         raise PathNotAllowedError(
             f"'{source}' is inside a hidden directory ('{hidden}'), which this "
