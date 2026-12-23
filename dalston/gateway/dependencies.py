@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
@@ -137,6 +138,7 @@ async def get_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
 
 
 _lite_registry_seeded = False
+_lite_registry_seed_lock = asyncio.Lock()
 
 
 async def _seed_lite_registry_once() -> None:
@@ -149,15 +151,20 @@ async def _seed_lite_registry_once() -> None:
     global _lite_registry_seeded
     if _lite_registry_seeded or _get_settings().runtime_mode != "lite":
         return
-    _lite_registry_seeded = True
 
     from dalston.gateway.services.model_registry import ModelRegistryService
 
-    try:
-        async with async_session() as session:
-            await ModelRegistryService().seed_from_yamls(session)
-    except Exception as exc:  # noqa: BLE001 - the registry is optional in lite mode
-        logger.warning("lite_model_registry_seed_failed", error=str(exc))
+    # Requests that arrive while the first one is seeding wait here, so none
+    # of them sees a half-filled registry. The flag is set only afterwards.
+    async with _lite_registry_seed_lock:
+        if _lite_registry_seeded:
+            return
+        try:
+            async with async_session() as session:
+                await ModelRegistryService().seed_from_yamls(session)
+        except Exception as exc:  # noqa: BLE001 - the registry is optional in lite mode
+            logger.warning("lite_model_registry_seed_failed", error=str(exc))
+        _lite_registry_seeded = True
 
 
 async def get_redis() -> Redis:

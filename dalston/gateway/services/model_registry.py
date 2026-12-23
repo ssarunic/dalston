@@ -170,6 +170,10 @@ def _scan_local_cache(
         if repo.repo_type != "model" or not repo.revisions:
             continue
         newest = max(repo.revisions, key=lambda rev: rev.last_modified)
+        # An interrupted download leaves `*.incomplete` blobs behind and a
+        # snapshot with some of its files missing. That is not a usable model.
+        if not newest.files or any((repo.repo_path / "blobs").glob("*.incomplete")):
+            continue
         found[repo.repo_id] = (str(newest.snapshot_path), repo.size_on_disk)
     return found
 
@@ -947,6 +951,11 @@ class ModelRegistryService:
         synced = {"updated": 0, "unchanged": 0}
 
         for model in await self.list_models(db):
+            if model.status == "downloading":
+                # A pull is writing to the cache right now and will set the
+                # status itself when it finishes.
+                synced["unchanged"] += 1
+                continue
             found = cached.get(model.source or model.loaded_model_id)
             if found and model.status != "ready":
                 path, size_bytes = found

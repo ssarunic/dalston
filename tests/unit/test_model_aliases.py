@@ -236,3 +236,64 @@ class TestLocalCacheScan:
 
         found = _scan_local_cache(tmp_path)
         assert found == {"org/name": (str(snapshot), 5)}
+
+    def test_interrupted_download_is_not_a_model(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _scan_local_cache
+
+        repo = tmp_path / "models--org--name"
+        (repo / "blobs").mkdir(parents=True)
+        (repo / "blobs" / "abc").write_bytes(b"12345")
+        (repo / "blobs" / "def.incomplete").write_bytes(b"12")
+        snapshot = repo / "snapshots" / "rev1"
+        snapshot.mkdir(parents=True)
+        (snapshot / "config.json").symlink_to(repo / "blobs" / "abc")
+
+        assert _scan_local_cache(tmp_path) == {}
+
+    def test_empty_snapshot_is_not_a_model(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _scan_local_cache
+
+        (tmp_path / "models--org--name" / "snapshots" / "rev1").mkdir(parents=True)
+        assert _scan_local_cache(tmp_path) == {}
+
+
+class TestLiteRegistrySeeding:
+    async def test_concurrent_first_requests_wait_for_the_seed(
+        self, monkeypatch
+    ) -> None:
+        import asyncio
+        from contextlib import asynccontextmanager
+        from types import SimpleNamespace
+
+        from dalston.gateway import dependencies
+        from dalston.gateway.services import model_registry
+
+        events: list[str] = []
+
+        async def slow_seed(self, session):
+            events.append("seed-start")
+            await asyncio.sleep(0.05)
+            events.append("seed-done")
+
+        @asynccontextmanager
+        async def fake_session():
+            yield object()
+
+        monkeypatch.setattr(
+            model_registry.ModelRegistryService, "seed_from_yamls", slow_seed
+        )
+        monkeypatch.setattr(dependencies, "async_session", fake_session)
+        monkeypatch.setattr(
+            dependencies, "_get_settings", lambda: SimpleNamespace(runtime_mode="lite")
+        )
+        monkeypatch.setattr(dependencies, "_lite_registry_seeded", False)
+        monkeypatch.setattr(dependencies, "_lite_registry_seed_lock", asyncio.Lock())
+
+        async def request(name: str) -> None:
+            await dependencies._seed_lite_registry_once()
+            events.append(name)
+
+        await asyncio.gather(request("first"), request("second"))
+
+        assert events[:2] == ["seed-start", "seed-done"]
+        assert sorted(events[2:]) == ["first", "second"]
