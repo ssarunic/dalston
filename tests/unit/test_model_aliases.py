@@ -214,3 +214,25 @@ class TestLocalSnapshotRemoval:
         other.mkdir(parents=True)
         assert _remove_local_snapshot(other) is False
         assert other.exists()
+
+
+class TestLocalCacheScan:
+    def test_missing_cache_is_empty(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _scan_local_cache
+
+        assert _scan_local_cache(tmp_path / "nope") == {}
+
+    def test_finds_cached_model_repositories(self, tmp_path) -> None:
+        from dalston.gateway.services.model_registry import _scan_local_cache
+
+        repo = tmp_path / "models--org--name"
+        (repo / "blobs").mkdir(parents=True)
+        (repo / "blobs" / "abc").write_bytes(b"12345")
+        snapshot = repo / "snapshots" / "rev1"
+        snapshot.mkdir(parents=True)
+        (snapshot / "model.bin").symlink_to(repo / "blobs" / "abc")
+        (repo / "refs").mkdir()
+        (repo / "refs" / "main").write_text("rev1")
+
+        found = _scan_local_cache(tmp_path)
+        assert found == {"org/name": (str(snapshot), 5)}

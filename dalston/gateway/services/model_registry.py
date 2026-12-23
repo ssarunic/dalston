@@ -151,6 +151,29 @@ class SnapshotDownloadProgress:
             return self._downloaded_bytes, self._expected_total_bytes
 
 
+def _scan_local_cache(
+    cache_dir: Path | None = None,
+) -> dict[str, tuple[str, int]]:
+    """Model repositories in the Hugging Face cache: repo id -> (path, bytes).
+
+    ``cache_dir`` defaults to the cache the engines download into.
+    """
+    from huggingface_hub import scan_cache_dir
+    from huggingface_hub.errors import CacheNotFound
+
+    try:
+        info = scan_cache_dir(cache_dir)
+    except CacheNotFound:
+        return {}
+    found: dict[str, tuple[str, int]] = {}
+    for repo in info.repos:
+        if repo.repo_type != "model" or not repo.revisions:
+            continue
+        newest = max(repo.revisions, key=lambda rev: rev.last_modified)
+        found[repo.repo_id] = (str(newest.snapshot_path), repo.size_on_disk)
+    return found
+
+
 def _remove_local_snapshot(snapshot: Path) -> bool:
     """Delete a model that lite mode downloaded into the Hugging Face cache.
 
@@ -861,6 +884,9 @@ class ModelRegistryService:
             Dict with counts: {"updated": N, "unchanged": N}
         """
         settings = get_settings()
+        if settings.runtime_mode == "lite":
+            return await self._sync_from_local_cache(db)
+
         models = await self.list_models(db)
         synced = {"updated": 0, "unchanged": 0}
 
@@ -906,6 +932,49 @@ class ModelRegistryService:
 
             else:
                 synced["unchanged"] += 1
+
+        await db.commit()
+        return synced
+
+    async def _sync_from_local_cache(self, db: AsyncSession) -> dict[str, int]:
+        """Lite mode: reconcile the registry with the Hugging Face cache.
+
+        There is no object store in lite mode. A model is ready when its
+        repository is in the local cache, whether `pull` put it there or the
+        engine fetched it on first use.
+        """
+        cached = await asyncio.to_thread(_scan_local_cache)
+        synced = {"updated": 0, "unchanged": 0}
+
+        for model in await self.list_models(db):
+            found = cached.get(model.source or model.loaded_model_id)
+            if found and model.status != "ready":
+                path, size_bytes = found
+                values: dict[str, object] = {
+                    "status": "ready",
+                    "download_path": path,
+                    "size_bytes": size_bytes,
+                }
+            elif not found and model.status == "ready":
+                values = {
+                    "status": "not_downloaded",
+                    "download_path": None,
+                    "size_bytes": None,
+                }
+            else:
+                synced["unchanged"] += 1
+                continue
+            await db.execute(
+                update(ModelRegistryModel)
+                .where(ModelRegistryModel.id == model.id)
+                .values(**values)
+            )
+            synced["updated"] += 1
+            logger.info(
+                "model_synced_with_local_cache",
+                model_id=model.id,
+                status=values["status"],
+            )
 
         await db.commit()
         return synced
