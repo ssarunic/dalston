@@ -2,6 +2,10 @@
 
 <!-- performance-data: estimate; tutorial examples, not benchmark results -->
 
+> The figures on this page are estimates. For measured accuracy and speed,
+> and a command to measure on your own hardware, see
+> [Benchmarks](../benchmarks/README.md).
+
 > **RTF = processing-time / audio-duration.** Lower is faster.
 > RTF 0.03 means a 1-hour file finishes in 108 seconds. RTF 0.0006 means
 > a 1-hour file finishes in 2 seconds of pure model compute. RTF 1.0

@@ -172,6 +172,8 @@ class Job:
     progress: int | None = None  # 0-100, Dalston-specific
     current_stage: str | None = None  # e.g., "transcribe", "diarize"
     transcript: Transcript | None = None
+    model: str | None = None  # Canonical id of the model that was used
+    audio_duration_seconds: float | None = None
 
 
 @dataclass

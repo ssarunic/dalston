@@ -166,6 +166,8 @@ def _parse_job(data: dict[str, Any]) -> Job:
         progress=data.get("progress"),
         current_stage=data.get("current_stage"),
         transcript=transcript,
+        model=data.get("model"),
+        audio_duration_seconds=data.get("audio_duration_seconds"),
     )
 
 

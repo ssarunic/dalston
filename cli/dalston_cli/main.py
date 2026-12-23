@@ -130,6 +130,7 @@ def main(
 
 # Import and register commands after app is defined
 from dalston_cli.commands import (  # noqa: E402
+    bench,
     engines,
     export,
     jobs,
@@ -152,6 +153,7 @@ app.add_typer(models.app, name="models")
 app.command("pull")(models.pull_model)
 app.add_typer(server.app, name="server")
 app.command()(engines.engines)
+app.add_typer(bench.app, name="bench")
 
 
 def cli() -> None:
