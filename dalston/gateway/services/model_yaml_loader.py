@@ -11,7 +11,7 @@ Usage:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import structlog
@@ -67,6 +67,7 @@ class ModelYAMLEntry:
     supports_cpu: bool = False
     rtf_gpu: float | None = None
     rtf_cpu: float | None = None
+    aliases: list[str] = field(default_factory=list)
 
 
 def load_model_yamls(models_dir: Path | None = None) -> list[ModelYAMLEntry]:
@@ -103,6 +104,23 @@ def load_model_yamls(models_dir: Path | None = None) -> list[ModelYAMLEntry]:
             f"Failed to parse {len(errors)} model YAML file(s):\n"
             + "\n".join(f"  - {err}" for err in errors)
         )
+
+    from dalston.catalog import MODELS_DIR as PACKAGED_MODELS_DIR
+    from dalston.catalog.aliases import alias_errors
+
+    # Naming rules span files (an alias must be unique across the catalog), so
+    # they are checked here rather than per file. Only the catalog shipped in
+    # the package is held to them. A catalog supplied through
+    # DALSTON_MODELS_DIR may have no aliases or only some of the models; its
+    # aliases are still used, and conflicting ones are ignored (see
+    # dalston.catalog.aliases).
+    if models_dir.resolve() == PACKAGED_MODELS_DIR.resolve():
+        naming_errors = alias_errors(entries)
+        if naming_errors:
+            raise ValueError(
+                "Model catalog breaks the short-name rules:\n"
+                + "\n".join(f"  - {err}" for err in naming_errors)
+            )
 
     logger.info("model_yamls_loaded", count=len(entries))
     return entries
@@ -168,4 +186,14 @@ def _load_single_yaml(yaml_path: Path) -> ModelYAMLEntry:
         supports_cpu=hardware.get("supports_cpu", False),
         rtf_gpu=performance.get("rtf_gpu"),
         rtf_cpu=performance.get("rtf_cpu"),
+        aliases=_parse_aliases(data.get("aliases")),
     )
+
+
+def _parse_aliases(raw: object) -> list[str]:
+    """Read the optional ``aliases`` list; names are stored lowercase."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(a, str) for a in raw):
+        raise ValueError("aliases must be a list of strings")
+    return [alias.strip().lower() for alias in raw]

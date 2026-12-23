@@ -32,6 +32,7 @@ import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dalston.catalog.aliases import resolve_alias, suggest
 from dalston.common.model_selection_keys import ACTIVE_MODEL_SELECTOR_KEYS
 from dalston.common.s3 import get_s3_client
 from dalston.config import get_settings
@@ -58,7 +59,15 @@ class ModelNotFoundError(Exception):
 
     def __init__(self, model_id: str) -> None:
         self.model_id = model_id
-        super().__init__(f"Model not found: {model_id}")
+        self.suggestions = suggest(model_id)
+        super().__init__(self.describe("Model not found: {model_id}"))
+
+    def describe(self, template: str) -> str:
+        """Format ``template`` with the model id and append close matches."""
+        message = template.format(model_id=self.model_id)
+        if self.suggestions:
+            message += f" Did you mean: {', '.join(self.suggestions)}?"
+        return message
 
 
 class ModelNotDownloadedError(Exception):
@@ -142,6 +151,50 @@ class SnapshotDownloadProgress:
             return self._downloaded_bytes, self._expected_total_bytes
 
 
+def _scan_local_cache(
+    cache_dir: Path | None = None,
+) -> dict[str, tuple[str, int]]:
+    """Model repositories in the Hugging Face cache: repo id -> (path, bytes).
+
+    ``cache_dir`` defaults to the cache the engines download into.
+    """
+    from huggingface_hub import scan_cache_dir
+    from huggingface_hub.errors import CacheNotFound
+
+    try:
+        info = scan_cache_dir(cache_dir)
+    except CacheNotFound:
+        return {}
+    found: dict[str, tuple[str, int]] = {}
+    for repo in info.repos:
+        if repo.repo_type != "model" or not repo.revisions:
+            continue
+        newest = max(repo.revisions, key=lambda rev: rev.last_modified)
+        # An interrupted download leaves `*.incomplete` blobs behind and a
+        # snapshot with some of its files missing. That is not a usable model.
+        if not newest.files or any((repo.repo_path / "blobs").glob("*.incomplete")):
+            continue
+        found[repo.repo_id] = (str(newest.snapshot_path), repo.size_on_disk)
+    return found
+
+
+def _remove_local_snapshot(snapshot: Path) -> bool:
+    """Delete a model that lite mode downloaded into the Hugging Face cache.
+
+    ``snapshot`` is ``<cache>/models--<org>--<name>/snapshots/<revision>``.
+    The whole ``models--`` directory goes, because the weights themselves are
+    in its ``blobs`` directory and the snapshot only links to them. Anything
+    that does not have that shape is left alone.
+    """
+    repo_dir = snapshot.parent.parent
+    if snapshot.parent.name != "snapshots" or not repo_dir.name.startswith("models--"):
+        return False
+    if not repo_dir.is_dir():
+        return False
+    shutil.rmtree(repo_dir, ignore_errors=True)
+    return True
+
+
 class ModelRegistryService:
     """Service for model download and registry management.
 
@@ -157,19 +210,32 @@ class ModelRegistryService:
         db: AsyncSession,
         model_id: str,
     ) -> ModelRegistryModel | None:
-        """Get a model by ID.
+        """Get a model by ID or short name.
+
+        Every lookup by name goes through here, so a short name
+        ("whisper-large-v3") is accepted wherever a model id is.
 
         Args:
             db: Database session
-            model_id: Dalston model ID (e.g., "parakeet-tdt-1.1b")
+            model_id: Registry id or catalog alias
 
         Returns:
             Model if found, None otherwise
         """
         result = await db.execute(
-            select(ModelRegistryModel).where(ModelRegistryModel.id == model_id)
+            select(ModelRegistryModel).where(
+                ModelRegistryModel.id == resolve_alias(model_id)
+            )
         )
         return result.scalar_one_or_none()
+
+    async def resolve_model_id(self, db: AsyncSession, name: str) -> str:
+        """Return the canonical registry id for an id or short name.
+
+        Raises:
+            ModelNotFoundError: If nothing matches; carries close matches.
+        """
+        return (await self.get_model_or_raise(db, name)).id
 
     async def get_model_or_raise(
         self,
@@ -262,6 +328,7 @@ class ModelRegistryService:
             model_id: Model ID
             status: New status (not_downloaded, downloading, ready, failed)
         """
+        model_id = resolve_alias(model_id)
         values: dict[str, object | None] = {
             "status": status,
             "progress_updated_at": datetime.now(UTC),
@@ -348,6 +415,7 @@ class ModelRegistryService:
             ModelNotFoundError: If model doesn't exist in registry
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
         settings = get_settings()
 
         if model.status == "ready" and not force:
@@ -450,13 +518,16 @@ class ModelRegistryService:
                 def close(self) -> None:
                     self._sync_total()
 
-            # Download from HuggingFace to temp directory
+            # Distributed: download to a temp directory, then upload to S3 for
+            # the engines. Lite: download straight into the Hugging Face cache
+            # the in-process engine reads; there is no object store.
+            lite = settings.runtime_mode == "lite"
             temp_dir = Path(tempfile.mkdtemp(prefix="dalston-model-"))
             try:
                 downloaded_path_str = await asyncio.to_thread(
                     snapshot_download,
                     hf_repo_id,
-                    local_dir=str(temp_dir),
+                    local_dir=None if lite else str(temp_dir),
                     force_download=force,
                     tqdm_class=_SnapshotProgressBar,
                 )
@@ -467,18 +538,21 @@ class ModelRegistryService:
                     f.stat().st_size for f in downloaded_path.rglob("*") if f.is_file()
                 )
 
-                logger.info(
-                    "uploading_model_to_s3",
-                    model_id=model_id,
-                    size_mb=round(size_bytes / 1024 / 1024, 1),
-                )
+                if lite:
+                    s3_uri = str(downloaded_path)
+                else:
+                    logger.info(
+                        "uploading_model_to_s3",
+                        model_id=model_id,
+                        size_mb=round(size_bytes / 1024 / 1024, 1),
+                    )
 
-                # Upload to S3
-                s3_uri = await self._upload_model_to_s3(
-                    local_path=downloaded_path,
-                    model_id=model_id,
-                    bucket=settings.s3_bucket,
-                )
+                    # Upload to S3
+                    s3_uri = await self._upload_model_to_s3(
+                        local_path=downloaded_path,
+                        model_id=model_id,
+                        bucket=settings.s3_bucket,
+                    )
 
             finally:
                 stop_progress_poll.set()
@@ -732,6 +806,7 @@ class ModelRegistryService:
             ModelInUseError: If model has pending/processing jobs
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         # Check if model is in use by pending jobs
         job_count = await self._check_model_in_use(db, model_id)
@@ -747,6 +822,16 @@ class ModelRegistryService:
                 "model_files_removed_from_s3",
                 model_id=model_id,
                 s3_uri=download_path,
+            )
+        elif download_path and settings.runtime_mode == "lite":
+            removed = await asyncio.to_thread(
+                _remove_local_snapshot, Path(download_path)
+            )
+            logger.info(
+                "model_files_removed_from_disk",
+                model_id=model_id,
+                path=download_path,
+                removed=removed,
             )
 
         audit = get_audit_service()
@@ -803,6 +888,9 @@ class ModelRegistryService:
             Dict with counts: {"updated": N, "unchanged": N}
         """
         settings = get_settings()
+        if settings.runtime_mode == "lite":
+            return await self._sync_from_local_cache(db)
+
         models = await self.list_models(db)
         synced = {"updated": 0, "unchanged": 0}
 
@@ -848,6 +936,54 @@ class ModelRegistryService:
 
             else:
                 synced["unchanged"] += 1
+
+        await db.commit()
+        return synced
+
+    async def _sync_from_local_cache(self, db: AsyncSession) -> dict[str, int]:
+        """Lite mode: reconcile the registry with the Hugging Face cache.
+
+        There is no object store in lite mode. A model is ready when its
+        repository is in the local cache, whether `pull` put it there or the
+        engine fetched it on first use.
+        """
+        cached = await asyncio.to_thread(_scan_local_cache)
+        synced = {"updated": 0, "unchanged": 0}
+
+        for model in await self.list_models(db):
+            if model.status == "downloading":
+                # A pull is writing to the cache right now and will set the
+                # status itself when it finishes.
+                synced["unchanged"] += 1
+                continue
+            found = cached.get(model.source or model.loaded_model_id)
+            if found and model.status != "ready":
+                path, size_bytes = found
+                values: dict[str, object] = {
+                    "status": "ready",
+                    "download_path": path,
+                    "size_bytes": size_bytes,
+                }
+            elif not found and model.status == "ready":
+                values = {
+                    "status": "not_downloaded",
+                    "download_path": None,
+                    "size_bytes": None,
+                }
+            else:
+                synced["unchanged"] += 1
+                continue
+            await db.execute(
+                update(ModelRegistryModel)
+                .where(ModelRegistryModel.id == model.id)
+                .values(**values)
+            )
+            synced["updated"] += 1
+            logger.info(
+                "model_synced_with_local_cache",
+                model_id=model.id,
+                status=values["status"],
+            )
 
         await db.commit()
         return synced
@@ -975,6 +1111,7 @@ class ModelRegistryService:
             ModelNotDownloadedError: If model is not downloaded
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         if model.status != "ready":
             raise ModelNotDownloadedError(model_id)
@@ -1104,6 +1241,7 @@ class ModelRegistryService:
             ModelNotFoundError: If model doesn't exist
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         # Update allowed fields
         allowed_fields = {

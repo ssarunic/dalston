@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: vllm-asr-voxtral-mini-3b
+aliases:
+  - voxtral-mini
 engine_id: vllm-asr
 loaded_model_id: "mistralai/Voxtral-Mini-3B-2507"
 

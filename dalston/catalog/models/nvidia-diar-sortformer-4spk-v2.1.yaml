@@ -1,5 +1,7 @@
 schema_version: "1.1"
 id: nvidia/diar-sortformer-4spk-v2.1
+aliases:
+  - sortformer-4spk
 engine_id: nemo-sortformer
 loaded_model_id: nvidia/diar-sortformer-4spk-v2.1
 

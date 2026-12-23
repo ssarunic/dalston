@@ -35,7 +35,7 @@ export function ModelCard({ model, onPull, onRemove, isPulling, isRemoving }: Mo
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <CardTitle className="text-base truncate" title={model.id}>
-              {model.id}
+              {model.aliases?.[0] ?? model.id}
             </CardTitle>
             {model.name && (
               <p className="text-sm text-muted-foreground truncate" title={model.name}>

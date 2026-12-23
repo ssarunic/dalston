@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: vllm-asr-qwen2-audio-7b
+aliases:
+  - qwen2-audio
 engine_id: vllm-asr
 loaded_model_id: "Qwen/Qwen2-Audio-7B-Instruct"
 

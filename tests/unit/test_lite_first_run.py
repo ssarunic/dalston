@@ -38,7 +38,11 @@ class TestDefaultModelsExist:
     def test_cli_default_model_is_in_catalog(self) -> None:
         from dalston_cli.bootstrap.settings import DEFAULT_MODEL
 
-        assert DEFAULT_MODEL in {entry.id for entry in load_model_yamls()}
+        from dalston.catalog.aliases import resolve_alias
+
+        assert resolve_alias(DEFAULT_MODEL) in {
+            entry.id for entry in load_model_yamls()
+        }
 
     def test_server_default_model_runs_on_lite_engine(self) -> None:
         from dalston.config import Settings

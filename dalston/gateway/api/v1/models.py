@@ -19,9 +19,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dalston.catalog.aliases import aliases_for
 from dalston.gateway.dependencies import get_db, get_principal, get_security_manager
 from dalston.gateway.error_codes import Err
 from dalston.gateway.security.permissions import Permission
@@ -74,10 +75,25 @@ class ModelPerformanceResponse(BaseModel):
     rtf_cpu: float | None = None
 
 
-class ModelResponse(BaseModel):
-    """Single model in API response."""
+class _WithAliases(BaseModel):
+    """Adds the catalog short names of the model named by ``id``."""
 
     id: str
+    aliases: list[str] = Field(
+        default_factory=list,
+        description="Short names accepted wherever this model's id is.",
+    )
+
+    @model_validator(mode="after")
+    def _fill_aliases(self) -> _WithAliases:
+        if not self.aliases:
+            self.aliases = aliases_for(self.id)
+        return self
+
+
+class ModelResponse(_WithAliases):
+    """Single model in API response."""
+
     object: Literal["model"] = "model"
     name: str
     engine_id: str
@@ -108,10 +124,9 @@ class ModelMetadataResponse(BaseModel):
     error: str | None = None
 
 
-class ModelRegistryResponse(BaseModel):
+class ModelRegistryResponse(_WithAliases):
     """Model registry entry with download status."""
 
-    id: str
     object: Literal["model"] = "model"
     name: str | None = None
     engine_id: str
@@ -336,10 +351,10 @@ async def update_model(
             model_id,
             updates=request.model_dump(exclude_unset=True),
         )
-    except ModelNotFoundError:
+    except ModelNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=Err.MODEL_NOT_FOUND.format(model_id=model_id),
+            detail=exc.describe(Err.MODEL_NOT_FOUND),
         ) from None
 
     return ModelRegistryResponse(
@@ -407,11 +422,12 @@ async def pull_model(
 
     try:
         model = await service.get_model_or_raise(db, model_id)
-    except ModelNotFoundError:
+    except ModelNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=Err.MODEL_NOT_FOUND.format(model_id=model_id),
+            detail=exc.describe(Err.MODEL_NOT_FOUND),
         ) from None
+    model_id = model.id  # report and store the canonical id
 
     if model.status == "ready" and not force:
         return PullModelResponse(
@@ -513,6 +529,7 @@ async def remove_model(
     security_manager.require_permission(principal, Permission.MODEL_DELETE)
     try:
         request_id = getattr(request.state, "request_id", None)
+        model_id = await service.resolve_model_id(db, model_id)
         await service.remove_model(
             db,
             model_id,
@@ -522,10 +539,10 @@ async def remove_model(
             actor_id=principal.actor_id,
             correlation_id=request_id,
         )
-    except ModelNotFoundError:
+    except ModelNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=Err.MODEL_NOT_FOUND.format(model_id=model_id),
+            detail=exc.describe(Err.MODEL_NOT_FOUND),
         ) from None
     except ModelInUseError as e:
         raise HTTPException(
@@ -740,10 +757,10 @@ async def get_model(
 
     try:
         model = await service.get_model_or_raise(db, model_id)
-    except ModelNotFoundError:
+    except ModelNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=Err.MODEL_NOT_FOUND_HINT.format(model_id=model_id),
+            detail=exc.describe(Err.MODEL_NOT_FOUND_HINT),
         ) from None
 
     return ModelRegistryResponse(

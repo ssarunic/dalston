@@ -1,5 +1,7 @@
 schema_version: "1.1"
 id: urchade/gliner_multi-v2.1
+aliases:
+  - gliner-multi
 engine_id: pii-presidio
 loaded_model_id: urchade/gliner_multi-v2.1
 

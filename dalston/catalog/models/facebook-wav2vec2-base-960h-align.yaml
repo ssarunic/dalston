@@ -1,5 +1,7 @@
 schema_version: "1.1"
 id: facebook/wav2vec2-base-960h
+aliases:
+  - wav2vec2-base-en
 engine_id: phoneme-align
 loaded_model_id: facebook/wav2vec2-base-960h
 

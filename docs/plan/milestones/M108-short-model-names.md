@@ -6,7 +6,18 @@
 | **Duration**       | 4–5 days                                                     |
 | **Dependencies**   | M46 (Model Registry as Source of Truth), M106 (Truthful First Run) |
 | **Deliverable**    | `aliases` field in model YAML, `model_aliases` table, one resolver used by REST, WebSocket and CLI, `dalston pull` / `dalston models list` showing short names, turbo catalog entry, uniqueness check in CI |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
+
+## Implementation notes
+
+Differences from the plan below:
+
+- **No `model_aliases` table.** Aliases are defined only in the model YAML and never change at runtime, so `dalston/catalog/aliases.py` builds an in-memory index from the packaged catalog. That avoids a migration, seeding and stale-row clean-up, a per-request query, and one more copy of data the YAML already holds. It also works in lite mode, where the registry database is created lazily.
+- **Resolution has one entry point for lookups, `ModelRegistryService.get_model`**, which every model route, pull, delete and the real-time path already call. Batch submission and the lite pipeline call `resolve_alias` directly because they do not look the model up in the registry.
+- **Tiers:** `fast` is `whisper-base`, `balanced` is `whisper-turbo`, `accurate` is `whisper-large-v3`. All three run on the CPU-only local server, which a test enforces. The CLI default is `fast`.
+- **`whisper-turbo` needed no code change**, only the YAML file. Its RTF fields are empty: the only audio available where this was built was a six-second clip, which does not give a meaningful figure. Load and transcription on CPU were verified.
+- **The lite registry is now seeded from the catalog** on first database use, so `dalston models list` and `GET /v1/models` are no longer empty on the local server.
+- `speech_to_text.py` (ElevenLabs route) is unchanged: it does not honour a model choice.
 
 ## User Story
 
@@ -250,12 +261,12 @@ python scripts/validate_model_aliases.py
 
 ## Checkpoint
 
-- [ ] Every catalog YAML has at least one alias that passes the naming rules
-- [ ] `model_aliases` migration applies on PostgreSQL and SQLite
-- [ ] `resolve_model_id` is the only place aliases are interpreted
-- [ ] Model routes, native batch and native realtime accept aliases
-- [ ] Model list endpoint returns aliases without an N+1 query
-- [ ] `dalston pull <short-name>` works; `dalston models list` shows short names
-- [ ] `fast`, `balanced`, `accurate` resolve; CLI default uses one of them
-- [ ] `whisper-turbo` added by YAML alone, with measured RTF
-- [ ] Alias validation runs in CI
+- [x] Every catalog YAML has at least one alias that passes the naming rules
+- [x] ~~`model_aliases` migration applies on PostgreSQL and SQLite~~ (no table; see implementation notes)
+- [x] `dalston/catalog/aliases.py` is the only place aliases are interpreted
+- [x] Model routes, native batch and native realtime accept aliases
+- [x] Model list endpoint returns aliases without an N+1 query
+- [x] `dalston pull <short-name>` works; `dalston models list` shows short names
+- [x] `fast`, `balanced`, `accurate` resolve; CLI default uses one of them
+- [ ] `whisper-turbo` added by YAML alone, with measured RTF (added by YAML alone; RTF not measured)
+- [x] Alias validation runs in CI

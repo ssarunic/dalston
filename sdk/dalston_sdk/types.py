@@ -6,7 +6,7 @@ Enums inherit from str for JSON serialization compatibility.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from typing import Any
@@ -485,6 +485,12 @@ class Model:
     loaded_model_id: str | None = None  # Native model ID for loading
     source: str | None = None  # Download source (e.g., HuggingFace model ID)
     size_gb: float | None = None  # Estimated model size
+    # Short names the server accepts in place of the id (e.g. "whisper-base")
+    aliases: list[str] = field(default_factory=list)
+    # Registry state: "ready", "not_downloaded", "downloading" or "failed"
+    status: str | None = None
+    size_bytes: int | None = None  # Size on disk once downloaded
+    download_progress: int | None = None  # 0-100 while downloading
 
 
 @dataclass

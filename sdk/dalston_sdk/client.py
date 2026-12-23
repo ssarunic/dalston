@@ -190,14 +190,30 @@ def _parse_datetime(value: str | None) -> datetime | None:
         return None
 
 
+def _error_message(response: httpx.Response) -> Any:
+    """The human-readable message from an error response.
+
+    The gateway answers ``{"error": {"code": ..., "message": ...}}``; older
+    and compatibility routes answer ``{"detail": ...}``.
+    """
+    try:
+        body = response.json()
+    except Exception:
+        return response.text
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict) and error.get("message"):
+            return error["message"]
+        if "detail" in body:
+            return body["detail"]
+    return response.text
+
+
 def _handle_error(response: httpx.Response) -> None:
     """Raise appropriate exception for error responses."""
     status = response.status_code
 
-    try:
-        detail = response.json().get("detail", response.text)
-    except Exception:
-        detail = response.text
+    detail = _error_message(response)
 
     if status == 401:
         raise AuthenticationError(str(detail))
@@ -741,6 +757,10 @@ class Dalston:
                     name=m.get("name"),
                     engine_id=m.get("engine_id"),
                     loaded_model_id=m.get("loaded_model_id"),
+                    aliases=list(m.get("aliases") or []),
+                    status=m.get("status"),
+                    size_bytes=m.get("size_bytes"),
+                    download_progress=m.get("download_progress"),
                     source=m.get("source"),
                     size_gb=m.get("size_gb"),
                 )
@@ -796,9 +816,41 @@ class Dalston:
             name=m.get("name"),
             engine_id=m.get("engine_id"),
             loaded_model_id=m.get("loaded_model_id"),
+            aliases=list(m.get("aliases") or []),
+            status=m.get("status"),
+            size_bytes=m.get("size_bytes"),
+            download_progress=m.get("download_progress"),
             source=m.get("source"),
             size_gb=m.get("size_gb"),
         )
+
+    def pull_model(self, model_id: str, force: bool = False) -> dict[str, Any]:
+        """Start downloading a model on the server.
+
+        The download runs in the background on the server. Poll
+        ``get_model(model_id).status`` until it is ``"ready"``.
+
+        Args:
+            model_id: Model id or short name (e.g. ``"whisper-turbo"``).
+            force: Download again even if the model is already present.
+
+        Returns:
+            The server's answer: ``message``, ``model_id`` (canonical) and ``status``.
+        """
+        try:
+            response = self._client.post(
+                f"{self.base_url}/v1/models/{model_id}/pull",
+                headers=self._headers(),
+                json={"force": force},
+            )
+        except httpx.ConnectError as e:
+            raise ConnectError(f"Failed to connect: {e}") from e
+        except httpx.TimeoutException as e:
+            raise TimeoutException(f"Request timed out: {e}") from e
+
+        if response.status_code >= 400:
+            _handle_error(response)
+        return response.json()
 
     def list_engines(self) -> EngineList:
         """List all engines with their current status (M36).
@@ -1690,6 +1742,10 @@ class AsyncDalston:
                     name=m.get("name"),
                     engine_id=m.get("engine_id"),
                     loaded_model_id=m.get("loaded_model_id"),
+                    aliases=list(m.get("aliases") or []),
+                    status=m.get("status"),
+                    size_bytes=m.get("size_bytes"),
+                    download_progress=m.get("download_progress"),
                     source=m.get("source"),
                     size_gb=m.get("size_gb"),
                 )
@@ -1745,9 +1801,41 @@ class AsyncDalston:
             name=m.get("name"),
             engine_id=m.get("engine_id"),
             loaded_model_id=m.get("loaded_model_id"),
+            aliases=list(m.get("aliases") or []),
+            status=m.get("status"),
+            size_bytes=m.get("size_bytes"),
+            download_progress=m.get("download_progress"),
             source=m.get("source"),
             size_gb=m.get("size_gb"),
         )
+
+    async def pull_model(self, model_id: str, force: bool = False) -> dict[str, Any]:
+        """Start downloading a model on the server.
+
+        The download runs in the background on the server. Poll
+        ``get_model(model_id).status`` until it is ``"ready"``.
+
+        Args:
+            model_id: Model id or short name (e.g. ``"whisper-turbo"``).
+            force: Download again even if the model is already present.
+
+        Returns:
+            The server's answer: ``message``, ``model_id`` (canonical) and ``status``.
+        """
+        try:
+            response = await self._client.post(
+                f"{self.base_url}/v1/models/{model_id}/pull",
+                headers=self._headers(),
+                json={"force": force},
+            )
+        except httpx.ConnectError as e:
+            raise ConnectError(f"Failed to connect: {e}") from e
+        except httpx.TimeoutException as e:
+            raise TimeoutException(f"Request timed out: {e}") from e
+
+        if response.status_code >= 400:
+            _handle_error(response)
+        return response.json()
 
     async def list_engines(self) -> EngineList:
         """List all engines with their current status (M36).

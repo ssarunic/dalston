@@ -50,6 +50,7 @@ export function Models() {
     return models.filter(
       (m) =>
         m.id.toLowerCase().includes(search) ||
+        (m.aliases ?? []).some((alias) => alias.includes(search)) ||
         m.name?.toLowerCase().includes(search) ||
         m.engine_id.toLowerCase().includes(search)
     )

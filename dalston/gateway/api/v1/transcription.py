@@ -32,6 +32,7 @@ from fastapi import (
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dalston.catalog.aliases import resolve_alias
 from dalston.common.audit import AuditService
 from dalston.common.events import publish_job_cancel_requested, publish_job_created
 from dalston.common.model_selection_keys import (
@@ -489,16 +490,18 @@ async def create_transcription(
             "max_speakers": max_speakers,
             "timestamps_granularity": timestamps_granularity,
         }
+        # Short names ("whisper-large-v3", "fast") become canonical ids here,
+        # so jobs and tasks only ever store ids.
         if model.lower() != "auto":
-            parameters[MODEL_PARAM_TRANSCRIBE] = model
+            parameters[MODEL_PARAM_TRANSCRIBE] = resolve_alias(model)
 
         # Stage-specific model overrides (M55)
         if model_diarize and model_diarize.strip():
-            parameters[MODEL_PARAM_DIARIZE] = model_diarize.strip()
+            parameters[MODEL_PARAM_DIARIZE] = resolve_alias(model_diarize)
         if model_align and model_align.strip():
-            parameters[MODEL_PARAM_ALIGN] = model_align.strip()
+            parameters[MODEL_PARAM_ALIGN] = resolve_alias(model_align)
         if model_pii_detect and model_pii_detect.strip():
-            parameters[MODEL_PARAM_PII_DETECT] = model_pii_detect.strip()
+            parameters[MODEL_PARAM_PII_DETECT] = resolve_alias(model_pii_detect)
     # Parse and validate vocabulary (Dalston native mode only)
     if not openai_mode and vocabulary is not None:
         try:

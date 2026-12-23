@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
@@ -128,11 +129,44 @@ async def get_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
         return
 
     await init_db()
+    await _seed_lite_registry_once()
     async with async_session() as session:
         try:
             yield session
         finally:
             await session.close()
+
+
+_lite_registry_seeded = False
+_lite_registry_seed_lock = asyncio.Lock()
+
+
+async def _seed_lite_registry_once() -> None:
+    """Fill the lite model registry from the packaged catalog, once.
+
+    Distributed mode seeds at startup. Lite mode creates its database lazily,
+    so the registry is seeded the first time a request needs the database;
+    without it ``GET /v1/models`` is empty and no model can be pulled by name.
+    """
+    global _lite_registry_seeded
+    if _lite_registry_seeded or _get_settings().runtime_mode != "lite":
+        return
+
+    from dalston.gateway.services.model_registry import ModelRegistryService
+
+    # Requests that arrive while the first one is seeding wait here, so none
+    # of them sees a half-filled registry. The flag is set only afterwards.
+    async with _lite_registry_seed_lock:
+        if _lite_registry_seeded:
+            return
+        try:
+            async with async_session() as session:
+                await ModelRegistryService().seed_from_yamls(session)
+        except Exception as exc:  # noqa: BLE001 - the registry is optional in lite mode
+            # Not marked as seeded: the next request tries again.
+            logger.warning("lite_model_registry_seed_failed", error=str(exc))
+            return
+        _lite_registry_seeded = True
 
 
 async def get_redis() -> Redis:

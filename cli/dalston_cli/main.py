@@ -148,6 +148,8 @@ app.add_typer(sessions.app, name="sessions")
 app.command()(export.export)
 app.command()(status.status)
 app.add_typer(models.app, name="models")
+# `dalston pull <name>` is the short form of `dalston models pull <name>`.
+app.command("pull")(models.pull_model)
 app.add_typer(server.app, name="server")
 app.command()(engines.engines)
 

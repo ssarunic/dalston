@@ -777,6 +777,8 @@ export type ModelStatus = 'not_downloaded' | 'downloading' | 'ready' | 'failed'
 
 export interface ModelRegistryEntry {
   id: string
+  /** Short names the server accepts in place of the id, e.g. "whisper-base". */
+  aliases?: string[]
   name: string | null
   engine_id: string
   loaded_model_id: string
