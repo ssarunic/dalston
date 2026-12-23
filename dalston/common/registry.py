@@ -590,7 +590,9 @@ class UnifiedEngineRegistry:
 
     async def get_all(self) -> list[EngineRecord]:
         """Get all registered engines."""
-        instances = await self._redis.smembers(UNIFIED_INSTANCE_SET_KEY)
+        # Lite mode has no Redis; its stand-in answers None, meaning no engines
+        # have registered (they run in-process and never do).
+        instances = await self._redis.smembers(UNIFIED_INSTANCE_SET_KEY) or ()
         records = []
         for instance in instances:
             record = await self.get_by_instance(instance)

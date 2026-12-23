@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the three published packages carry one version.
 
-``dalston``, ``dalston-sdk`` and ``dalston-cli`` release together. Each reads
+``dalston``, ``dalston-sdk``, ``dalston-cli`` and ``dalston-mcp`` release together. Each reads
 its version from its own module; this script fails when they disagree, when
 the CLI's pins on the other two do not match the current minor, or when a
 release tag (``--tag v0.2.0``) names a different version.
@@ -20,7 +20,10 @@ VERSION_FILES = {
     "dalston": ROOT / "dalston" / "__init__.py",
     "dalston-sdk": ROOT / "sdk" / "dalston_sdk" / "_version.py",
     "dalston-cli": ROOT / "cli" / "dalston_cli" / "__init__.py",
+    "dalston-mcp": ROOT / "mcp" / "dalston_mcp" / "__init__.py",
 }
+#: Packages whose requirements on the other Dalston packages must be pinned.
+PINNED_IN = ("cli", "mcp")
 _VERSION = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
 
 
@@ -31,12 +34,15 @@ def read_version(path: Path) -> str:
     return match.group(1)
 
 
-def cli_pins() -> list[str]:
-    project = tomllib.loads((ROOT / "cli" / "pyproject.toml").read_text())["project"]
+def sibling_pins(directory: str) -> list[str]:
+    """Requirements of one package on the other Dalston packages."""
+    project = tomllib.loads((ROOT / directory / "pyproject.toml").read_text())[
+        "project"
+    ]
     requirements = list(project["dependencies"])
     for extra in project.get("optional-dependencies", {}).values():
         requirements.extend(extra)
-    return [r for r in requirements if re.match(r"dalston(-sdk|\[)", r)]
+    return [r for r in requirements if re.match(r"dalston(-sdk|-cli|\[|~)", r)]
 
 
 def check(tag: str | None) -> list[str]:
@@ -47,11 +53,13 @@ def check(tag: str | None) -> list[str]:
         return errors
 
     version = next(iter(versions.values()))
-    for requirement in cli_pins():
-        if not requirement.endswith(f"~={version}"):
-            errors.append(
-                f"cli/pyproject.toml: {requirement!r} should end with '~={version}'"
-            )
+    for directory in PINNED_IN:
+        for requirement in sibling_pins(directory):
+            if not requirement.endswith(f"~={version}"):
+                errors.append(
+                    f"{directory}/pyproject.toml: {requirement!r} should end "
+                    f"with '~={version}'"
+                )
     if tag is not None and tag.removeprefix("v") != version:
         errors.append(f"tag {tag!r} does not match package version {version!r}")
     if not errors:

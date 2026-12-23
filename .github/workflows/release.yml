@@ -1,11 +1,11 @@
 name: Release
 
-# A `v*` tag builds the three packages and the lite image, proves that both
+# A `v*` tag builds the four packages and the lite image, proves that both
 # transcribe real audio, and only then publishes. Nothing is published if a
 # smoke job fails.
 #
 # One-time setup, outside this file:
-#   - PyPI: register `dalston`, `dalston-sdk` and `dalston-cli` with trusted
+#   - PyPI: register `dalston`, `dalston-sdk`, `dalston-cli` and `dalston-mcp` with trusted
 #     publishing for this repository, workflow `release.yml`, environment `pypi`.
 #   - GitHub: create the `pypi` environment.
 # No PyPI token is stored in the repository.
@@ -77,7 +77,7 @@ jobs:
       - name: Build packages
         run: scripts/build_packages.sh dist
 
-      # dalston-cli depends on the other two, so it goes last.
+      # Each package depends on the ones before it.
       - name: Publish dalston-sdk
         run: uv publish --trusted-publishing always dist/dalston_sdk-*
 
@@ -86,6 +86,9 @@ jobs:
 
       - name: Publish dalston-cli
         run: uv publish --trusted-publishing always dist/dalston_cli-*
+
+      - name: Publish dalston-mcp
+        run: uv publish --trusted-publishing always dist/dalston_mcp-*
 
   publish-image:
     needs: [smoke-packages, smoke-image]

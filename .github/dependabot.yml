@@ -62,6 +62,23 @@ updates:
       - dependencies
       - python
 
+  # MCP server
+  - package-ecosystem: pip
+    directory: "/mcp"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    reviewers:
+      - sasasarunic
+    labels:
+      - dependencies
+      - python
+
   # Engine dependencies — one monthly PR across all engines. Merging anything
   # under engines/ rebuilds GHCR :latest, which GPU workers pull at boot, so
   # these are reviewed by hand (dependabot-auto-merge.yml skips /engines).

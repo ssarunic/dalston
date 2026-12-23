@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dalston-mcp"
+dynamic = ["version"]
+description = "MCP server that lets AI assistants transcribe audio with a Dalston server"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "mcp>=2.4,<3",
+    "dalston-sdk~=0.2.0",
+    "dalston-cli~=0.2.0",
+]
+
+[project.optional-dependencies]
+# The local server: the first tool call starts it when nothing is running.
+# Plain `dalston-mcp` is a thin client for a server that already exists.
+local = ["dalston-cli[local]~=0.2.0"]
+
+[project.urls]
+Homepage = "https://github.com/ssarunic/dalston"
+Documentation = "https://github.com/ssarunic/dalston/blob/main/docs/guides/25-using-with-ai-agents.md"
+
+[project.scripts]
+dalston-mcp = "dalston_mcp.server:main"
+
+[tool.hatch.version]
+path = "dalston_mcp/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["dalston_mcp"]

@@ -6,7 +6,22 @@
 | **Duration**       | 4–5 days                                                     |
 | **Dependencies**   | M107 (Release Pipeline and v0.2), M12 (Python SDK); M108 (Short Model Names) recommended |
 | **Deliverable**    | `dalston-mcp` package with a stdio server and seven tools, zero-config local start, agent set-up guide with copy-paste client configuration, tests against a fake gateway |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
+
+## Implementation notes
+
+Differences from the plan below:
+
+- **MCP SDK 2.x.** The package is built on `mcp>=2.4,<3`, where the high-level server class is `MCPServer` (the 1.x `FastMCP` was renamed).
+- **Tests live in `tests/unit/test_mcp_server.py`**, not `mcp/tests/`, so the existing CI test job runs them. They drive the server through the SDK's in-process client and fake the gateway at the HTTP layer, so the Dalston SDK's request building and error mapping are covered too.
+- **The end-to-end check is `scripts/mcp_smoke.py`**, called from `scripts/first_run_smoke.sh`, rather than a pytest integration test. It runs the real stdio server in the first-run CI job on Linux and macOS, from built wheels: once against a running local server and once from nothing, where the first tool call has to start the server.
+- **A small memory of finished jobs.** The plan said the server holds no state. The local server does not store jobs by default, so `get_transcript` could not page a transcript that `transcribe` had truncated. The MCP server keeps the last 16 finished jobs in memory for that. Nothing is written to disk.
+- **Subtitles are built in the MCP server** from the segments instead of calling the export route, for the same reason.
+- **Hidden directories are refused** inside an allowed directory unless listed by name. The default allow-list is the home directory, which contains `~/.ssh` and similar; a file named by the assistant is uploaded to the configured server.
+- **`get_job` takes `wait_seconds`** so an assistant can wait for a long job in one call instead of polling.
+- **`cli/dalston_cli/bootstrap` exports `ensure_local_server`**, the stable entry point the MCP server calls. It never starts a local server for a remote URL.
+- **Found and fixed on the way:** `GET /v1/engines` failed on the local server (the engine registry assumed Redis); the SDK showed gateway errors as raw JSON.
+- **Not done:** speaker labels on the local server. The tool has the option and reports clearly that the local server has no diarization engine.
 
 ## User Story
 
@@ -275,12 +290,12 @@ pytest mcp/tests -q
 
 ## Checkpoint
 
-- [ ] `dalston-mcp` builds, is published by the release workflow, and starts over stdio
-- [ ] `transcribe`, `get_job`, `list_jobs`, `get_transcript` work against lite and distributed servers
-- [ ] `list_models`, `pull_model`, `server_status` work
-- [ ] File access is limited to allowed directories; symlink escape is tested
-- [ ] Long jobs hand back a job id instead of timing out
-- [ ] Large transcripts are truncated at a segment boundary with a way to fetch the rest
-- [ ] First tool call starts a local server when none is running (`local` extra); without the extra the error names it
-- [ ] Integration test in the first-run CI job
-- [ ] Agent guide published; icebox entry retired
+- [x] `dalston-mcp` builds, is published by the release workflow, and starts over stdio
+- [ ] `transcribe`, `get_job`, `list_jobs`, `get_transcript` work against lite and distributed servers (verified against the lite server and a fake gateway; not run against a distributed stack)
+- [x] `list_models`, `pull_model`, `server_status` work
+- [x] File access is limited to allowed directories; symlink escape is tested
+- [x] Long jobs hand back a job id instead of timing out
+- [x] Large transcripts are truncated at a segment boundary with a way to fetch the rest
+- [x] First tool call starts a local server when none is running (`local` extra); without the extra the error names it
+- [x] End-to-end check in the first-run CI job (`scripts/mcp_smoke.py`)
+- [x] Agent guide published; icebox entry retired

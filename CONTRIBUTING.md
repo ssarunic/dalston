@@ -45,12 +45,12 @@ PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test tests/web
 
 ## Releasing
 
-`dalston`, `dalston-sdk` and `dalston-cli` are released together with one
+`dalston`, `dalston-sdk`, `dalston-cli` and `dalston-mcp` are released together with one
 version, along with the `lite` Docker image.
 
-1. Set the new version in `dalston/__init__.py`, `sdk/dalston_sdk/_version.py`
-   and `cli/dalston_cli/__init__.py`, and in the two `~=` pins in
-   `cli/pyproject.toml`. `python scripts/check_versions.py` confirms they agree.
+1. Set the new version in `dalston/__init__.py`, `sdk/dalston_sdk/_version.py`,
+   `cli/dalston_cli/__init__.py` and `mcp/dalston_mcp/__init__.py`, and in the
+   `~=` pins in `cli/pyproject.toml` and `mcp/pyproject.toml`. `python scripts/check_versions.py` confirms they agree.
 2. Add a section for the version to `CHANGELOG.md`, written for users.
 3. Merge to `main`, then tag: `git tag v0.2.0 && git push origin v0.2.0`.
 

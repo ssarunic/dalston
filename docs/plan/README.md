@@ -16,9 +16,9 @@ Within each slice, we follow a **skeleton → stub → capability** pattern:
 
 | Status | Milestones |
 | --- | --- |
-| Completed | 61 |
+| Completed | 62 |
 | In Progress | 13 |
-| Not Started | 36 |
+| Not Started | 35 |
 | Rolled Back | 1 |
 
 Each milestone file is the source of truth for its own status, which is one of
@@ -125,7 +125,7 @@ status, and `make docs-check` fails if a table and a file disagree.
 | [M106](milestones/M106-truthful-first-run.md) | Truthful First Run | Fix the CLI default model, add a first-run smoke job on Linux and macOS, remove dead code, rewrite the README around the local-server use case | 3-4 | Completed |
 | [M107](milestones/M107-release-pipeline-v0-2.md) | Release Pipeline and v0.2 | Package the lite engine and catalog in the wheel, publish to PyPI and GHCR from a tag, gate releases on the smoke test | 5-7 | In Progress |
 | [M108](milestones/M108-short-model-names.md) | Short Model Names | `aliases` in model YAML, one resolver for REST, WebSocket and CLI, tier names `fast`/`balanced`/`accurate`, Whisper large-v3-turbo | 4-5 | Completed |
-| [M109](milestones/M109-mcp-server.md) | MCP Server | Seven tools over stdio wrapping the gateway API, zero-config local start, path allow-list, agent guide | 4-5 | Not Started |
+| [M109](milestones/M109-mcp-server.md) | MCP Server | Seven tools over stdio wrapping the gateway API, zero-config local start, path allow-list, agent guide | 4-5 | Completed |
 
 ## Model Management Milestones
 

@@ -33,8 +33,19 @@ downloads the default model. Stop it with `dalston server stop`.
 | `dalston-cli[local]` | The command plus the local server (`dalston[lite]`). |
 | `dalston[lite]` | The server and the faster-whisper engine, without the command-line tool. |
 | `dalston-sdk` | Python client library. |
+| `dalston-mcp` | MCP server for AI assistants. `dalston-mcp[local]` includes the local server. |
 
-The three packages are released together and share one version number.
+The four packages are released together and share one version number.
+
+### For an AI assistant
+
+`dalston-mcp` is the MCP server. It is normally run by the assistant, not
+installed by hand; see
+[Using Dalston from an AI assistant](25-using-with-ai-agents.md).
+
+```bash
+uvx --from "dalston-mcp[local]" dalston-mcp
+```
 
 ## Docker
 
