@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request cancels the run for the push before it. Runs on
+# main each get a group of their own, so every merged commit keeps its result.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -130,6 +136,12 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+    # macOS runners are scarce, and several merges in a row would each queue a
+    # macOS job. Those share one group, so only the newest one waits for a
+    # runner; an older one shows as cancelled. Linux keeps a group per run.
+    concurrency:
+      group: first-run-${{ matrix.os }}-${{ matrix.os == 'macos-latest' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
