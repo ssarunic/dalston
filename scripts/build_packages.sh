@@ -10,8 +10,8 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
 cd "$REPO_ROOT"
-# Order matters only for publishing (sdk, then dalston, then cli).
-for package in sdk . cli; do
+# Order matters only for publishing (sdk, then dalston, then cli, then mcp).
+for package in sdk . cli mcp; do
   uv build --quiet --out-dir "$OUT" "$package"
 done
 ls -1 "$OUT"

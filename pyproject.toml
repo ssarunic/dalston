@@ -193,6 +193,9 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["dalston"]
+# The repository has an `mcp/` directory (the dalston-mcp package); the import
+# named `mcp` is the third-party MCP SDK.
+known-third-party = ["mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -15,6 +15,14 @@ First release you can install without cloning the repository.
   native batch and real-time APIs, the model routes and the CLI. Responses
   report the canonical id, model listings include `aliases`, and a mistyped
   name gets "did you mean" suggestions.
+- `dalston-mcp`, an MCP server that lets AI assistants transcribe audio
+  through Dalston: seven tools over stdio (`transcribe`, `get_job`,
+  `list_jobs`, `get_transcript`, `list_models`, `pull_model`,
+  `server_status`). It starts the local server on first use, reads only from
+  allowed directories, hands back a job id for long recordings and pages long
+  transcripts. See `docs/guides/25-using-with-ai-agents.md`.
+- SDK: `pull_model()` on both clients; models report `status`, `size_bytes`
+  and `download_progress`.
 - `dalston pull <name>` as a short form of `dalston models pull <name>`.
 - Whisper large-v3-turbo in the catalog as `whisper-turbo`.
 - The local server lists the model catalog (`dalston models list`,
