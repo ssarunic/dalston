@@ -30,7 +30,7 @@ dalston transcribe tests/audio/test_merged.wav --format json
 }
 ```
 
-The first run starts a local server in the background and downloads the default model (`whisper-base`, about 145 MB). It runs on CPU. CI runs this exact path on Linux and macOS on every change ([`scripts/first_run_smoke.sh`](scripts/first_run_smoke.sh)) and reports how long it takes.
+The first run starts a local server in the background and downloads the default model (`whisper-base`, about 145 MB). It runs on CPU. CI runs this exact path on Linux for every pull request, and on macOS for every merge to main and every release ([`scripts/first_run_smoke.sh`](scripts/first_run_smoke.sh)) and reports how long it takes.
 
 Pick another model by its short name, for example `--model whisper-turbo` or `--model accurate`; `dalston models list` shows them all. Once installed, `dalston` works from any directory.
 

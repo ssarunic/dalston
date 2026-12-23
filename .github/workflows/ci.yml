@@ -119,11 +119,17 @@ jobs:
 
   # Runs the README's first command on a clean machine with a real model.
   # No fakes: this is the gate for the local first-run path (M106).
+  #
+  # Linux runs on every pull request. macOS runs on pushes to main, and again
+  # in release.yml before anything is published: hosted macOS runners are
+  # often not available, and a pull request would wait on a job that never
+  # starts. Before merging a change to the first-run path, run
+  # `make release-smoke` on a Mac; it is the same check.
   first-run:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
