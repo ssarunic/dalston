@@ -198,9 +198,13 @@ def ensure_model_ready(
 def _not_found_remediation(response: httpx.Response) -> str:
     """Use the server's own message when it suggests close matches."""
     try:
-        detail = response.json().get("detail")
+        body = response.json()
     except ValueError:
-        detail = None
+        body = None
+    detail = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        detail = error.get("message") if isinstance(error, dict) else body.get("detail")
     if isinstance(detail, str) and "Did you mean" in detail:
         return detail[detail.index("Did you mean") :]
     return "Choose a valid --model (see `dalston models list`) or register the model first."

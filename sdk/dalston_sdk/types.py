@@ -487,6 +487,10 @@ class Model:
     size_gb: float | None = None  # Estimated model size
     # Short names the server accepts in place of the id (e.g. "whisper-base")
     aliases: list[str] = field(default_factory=list)
+    # Registry state: "ready", "not_downloaded", "downloading" or "failed"
+    status: str | None = None
+    size_bytes: int | None = None  # Size on disk once downloaded
+    download_progress: int | None = None  # 0-100 while downloading
 
 
 @dataclass

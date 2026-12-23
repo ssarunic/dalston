@@ -27,6 +27,21 @@ def _headers(api_key: str | None) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_key}"}
 
 
+def _error_text(response: httpx.Response) -> str:
+    """The message from a gateway error response, without the JSON envelope."""
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict) and error.get("message"):
+            return str(error["message"])
+        if body.get("detail"):
+            return str(body["detail"])
+    return response.text
+
+
 def _format_bytes(bytes_value: Any) -> str:
     if not isinstance(bytes_value, int | float) or bytes_value < 0:
         return "-"
@@ -52,7 +67,7 @@ def _fetch_registry_entry(
     )
     if response.status_code >= 400:
         raise RuntimeError(
-            f"Failed to read model '{model_id}' status (HTTP {response.status_code}): {response.text}"
+            f"Failed to read model '{model_id}' status (HTTP {response.status_code}): {_error_text(response)}"
         )
     return response.json()
 
@@ -68,7 +83,7 @@ def _trigger_pull(
     )
     if response.status_code >= 400:
         raise RuntimeError(
-            f"Failed to start model pull for '{model_id}' (HTTP {response.status_code}): {response.text}"
+            f"Failed to start model pull for '{model_id}' (HTTP {response.status_code}): {_error_text(response)}"
         )
     return response.json()
 
