@@ -19,7 +19,7 @@
 | Scenario | Current | After M109 |
 | -------- | ------- | ---------- |
 | Agent needs a transcript | It has to be told to shell out to the CLI or hand-write HTTP calls | It calls the `transcribe` tool with a file path |
-| Set-up in an MCP client | Not possible | One JSON block: `uvx dalston-mcp` |
+| Set-up in an MCP client | Not possible | One JSON block running `uvx --from "dalston-mcp[local]" dalston-mcp` |
 | No Dalston server running | — | The MCP server starts the local lite server on first use, as the CLI does |
 | Two-hour recording | — | `transcribe` returns a job id when its wait budget runs out; the agent polls with `get_job` |
 | Long transcript in a small context window | — | Tools return compact text by default and page on request |
@@ -78,9 +78,22 @@ stay in the gateway.
 
 **Deliverables:**
 
-Built on the official MCP Python SDK, stdio transport. Depends on
-`dalston-sdk` for HTTP and on `dalston-cli` for the bootstrap module, so the
-zero-config start is the same code path the CLI uses, not a copy.
+Built on the official MCP Python SDK, stdio transport.
+
+Dependencies follow the same split as the CLI (M107.2):
+
+```toml
+dependencies = ["mcp", "dalston-sdk~=0.2.0", "dalston-cli~=0.2.0"]
+
+[project.optional-dependencies]
+local = ["dalston-cli[local]"]
+```
+
+Plain `dalston-mcp` is a thin client for a remote gateway: it has the
+bootstrap module but not the server that module launches. `dalston-mcp[local]`
+adds the gateway and the lite engine, so the zero-config start in 109.4 works
+on a clean machine, through the same code path the CLI uses rather than a copy.
+The documented local set-up always installs the `local` extra.
 
 Configuration by environment only:
 
@@ -168,7 +181,9 @@ auto-approve the safe ones. There is deliberately no delete tool.
 
 On the first tool call, if `DALSTON_SERVER` is local and nothing answers,
 start the ghost server exactly as `dalston transcribe` does, including the
-default-model ensure. If the server is remote and unreachable, fail with a
+default-model ensure. If the server packages are not installed (plain
+`dalston-mcp` without the `local` extra), the tool call fails with a message
+that names the extra instead of a missing-module traceback. If the server is remote and unreachable, fail with a
 clear message; never start a local server as a silent fallback for a remote
 one.
 
@@ -218,7 +233,7 @@ off the machine.
   "mcpServers": {
     "dalston": {
       "command": "uvx",
-      "args": ["dalston-mcp"]
+      "args": ["--from", "dalston-mcp[local]", "dalston-mcp"]
     }
   }
 }
@@ -241,16 +256,16 @@ off the machine.
 
 ```bash
 # Server lists its tools (MCP inspector CLI, stdio)
-npx @modelcontextprotocol/inspector --cli uvx dalston-mcp --method tools/list \
+npx @modelcontextprotocol/inspector --cli uvx --from "dalston-mcp[local]" dalston-mcp --method tools/list \
   | jq -e '[.tools[].name] | index("transcribe") != null'
 
 # End to end against a local lite server
-npx @modelcontextprotocol/inspector --cli uvx dalston-mcp \
+npx @modelcontextprotocol/inspector --cli uvx --from "dalston-mcp[local]" dalston-mcp \
   --method tools/call --tool-name transcribe \
   --tool-arg source="$PWD/tests/audio/test_merged.wav" | jq '.'
 
 # Path outside the allow-list is refused
-npx @modelcontextprotocol/inspector --cli uvx dalston-mcp \
+npx @modelcontextprotocol/inspector --cli uvx --from "dalston-mcp[local]" dalston-mcp \
   --method tools/call --tool-name transcribe --tool-arg source=/etc/hosts | jq -e '.isError == true'
 
 pytest mcp/tests -q
@@ -266,6 +281,6 @@ pytest mcp/tests -q
 - [ ] File access is limited to allowed directories; symlink escape is tested
 - [ ] Long jobs hand back a job id instead of timing out
 - [ ] Large transcripts are truncated at a segment boundary with a way to fetch the rest
-- [ ] First tool call starts a local server when none is running
+- [ ] First tool call starts a local server when none is running (`local` extra); without the extra the error names it
 - [ ] Integration test in the first-run CI job
 - [ ] Agent guide published; icebox entry retired
