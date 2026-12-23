@@ -79,7 +79,7 @@ class _FakeDalstonInlineComplete(_FakeDalston):
         return self.transcribe()
 
 
-def test_local_zero_config_bootstrap_uses_default_model(
+def test_local_zero_config_bootstrap_lets_managed_server_pick_model(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -90,14 +90,12 @@ def test_local_zero_config_bootstrap_uses_default_model(
     monkeypatch.setattr(cli_main, "Dalston", _FakeDalston)
 
     mock_preflight = Mock(return_value=None)
-    mock_model_ready = Mock(return_value=None)
     monkeypatch.setattr(cli_main.transcribe, "run_preflight", mock_preflight)
     monkeypatch.setattr(
         cli_main.transcribe,
         "ensure_local_server_ready",
         Mock(return_value=ServerReadyResult(started=True, skipped=False, managed=True)),
     )
-    monkeypatch.setattr(cli_main.transcribe, "ensure_model_ready", mock_model_ready)
 
     result = runner.invoke(
         cli_main.app,
@@ -113,10 +111,11 @@ def test_local_zero_config_bootstrap_uses_default_model(
 
     assert result.exit_code == 0
     assert len(_FakeDalston.instances) == 1
-    assert _FakeDalston.instances[0].transcribe_models == ["distil-small"]
+    # A server the CLI manages is always lite, even when DALSTON_MODE is not
+    # set in the CLI's environment, so the server picks its default model.
+    assert _FakeDalston.instances[0].transcribe_models == ["auto"]
     mock_preflight.assert_called_once()
     assert mock_preflight.call_args.kwargs["files"] == [audio_file]
-    mock_model_ready.assert_not_called()
 
 
 def test_local_existing_server_keeps_auto_model(
@@ -130,7 +129,6 @@ def test_local_existing_server_keeps_auto_model(
     monkeypatch.setattr(cli_main, "Dalston", _FakeDalston)
 
     mock_preflight = Mock(return_value=None)
-    mock_model_ready = Mock(return_value=None)
     monkeypatch.setattr(cli_main.transcribe, "run_preflight", mock_preflight)
     monkeypatch.setattr(
         cli_main.transcribe,
@@ -139,7 +137,6 @@ def test_local_existing_server_keeps_auto_model(
             return_value=ServerReadyResult(started=False, skipped=False, managed=False)
         ),
     )
-    monkeypatch.setattr(cli_main.transcribe, "ensure_model_ready", mock_model_ready)
 
     result = runner.invoke(
         cli_main.app,
@@ -157,7 +154,6 @@ def test_local_existing_server_keeps_auto_model(
     assert len(_FakeDalston.instances) == 1
     assert _FakeDalston.instances[0].transcribe_models == ["auto"]
     mock_preflight.assert_called_once()
-    mock_model_ready.assert_not_called()
 
 
 def test_local_managed_lite_server_keeps_auto_model(
@@ -172,14 +168,12 @@ def test_local_managed_lite_server_keeps_auto_model(
     monkeypatch.setenv("DALSTON_MODE", "lite")
 
     mock_preflight = Mock(return_value=None)
-    mock_model_ready = Mock(return_value=None)
     monkeypatch.setattr(cli_main.transcribe, "run_preflight", mock_preflight)
     monkeypatch.setattr(
         cli_main.transcribe,
         "ensure_local_server_ready",
         Mock(return_value=ServerReadyResult(started=True, skipped=False, managed=True)),
     )
-    monkeypatch.setattr(cli_main.transcribe, "ensure_model_ready", mock_model_ready)
 
     result = runner.invoke(
         cli_main.app,
@@ -197,7 +191,6 @@ def test_local_managed_lite_server_keeps_auto_model(
     assert len(_FakeDalston.instances) == 1
     assert _FakeDalston.instances[0].transcribe_models == ["auto"]
     mock_preflight.assert_called_once()
-    mock_model_ready.assert_not_called()
 
 
 def test_bootstrap_disabled_keeps_auto_model_without_model_registry_check(
@@ -283,7 +276,7 @@ def test_bootstrap_disabled_validates_explicit_model_readiness(
             "transcribe",
             str(audio_file),
             "--model",
-            "distil-small",
+            "Systran/faster-whisper-base",
             "--no-wait",
         ],
     )
@@ -310,7 +303,6 @@ def test_wait_skips_polling_for_inline_completed_response(
             return_value=ServerReadyResult(started=False, skipped=False, managed=False)
         ),
     )
-    monkeypatch.setattr(cli_main.transcribe, "ensure_model_ready", Mock())
     monkeypatch.setattr(cli_main.transcribe, "output_transcript", Mock())
 
     result = runner.invoke(

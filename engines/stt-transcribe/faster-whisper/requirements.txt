@@ -3,6 +3,12 @@
 # Core transcription library (CTranslate2-based Whisper)
 faster-whisper>=1.2.1
 
+# faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), which PyAV 19
+# removed. faster-whisper only requires av>=11, so an unpinned install picks
+# PyAV 19 and every transcription fails. Drop the cap once faster-whisper
+# supports PyAV 19.
+av>=11,<19
+
 # PyTorch for GPU support, model handling, and Silero VAD
 torch>=2.15.0
 torchaudio>=2.11.1

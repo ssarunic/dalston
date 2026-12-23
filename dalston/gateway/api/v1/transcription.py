@@ -568,13 +568,19 @@ async def create_transcription(
             resolve_profile,
             validate_request,
         )
+        from dalston.orchestrator.lite_models import (
+            LITE_TRANSCRIBE_ENGINE_ID,
+            LiteModelNotAvailableError,
+            resolve_lite_transcribe_model,
+        )
 
         try:
             cap = resolve_profile(lite_profile)
         except LiteProfileNotFoundError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        missing = check_prerequisites(cap.profile)
+        real_transcribe = settings.lite_transcribe_backend == "real"
+        missing = check_prerequisites(cap.profile, real_transcribe=real_transcribe)
         if missing:
             raise HTTPException(
                 status_code=422,
@@ -588,6 +594,16 @@ async def create_transcription(
                 status_code=422,
                 detail=exc.to_dict(),
             ) from exc
+
+        if real_transcribe:
+            try:
+                resolve_lite_transcribe_model(
+                    parameters.get(MODEL_PARAM_TRANSCRIBE),
+                    default=settings.default_model,
+                    engine_id=LITE_TRANSCRIBE_ENGINE_ID,
+                )
+            except LiteModelNotAvailableError as exc:
+                raise HTTPException(status_code=422, detail=exc.to_dict()) from exc
 
     # Generate display name: user-provided name > filename > URL segment > "Untitled"
     display_name = (
@@ -622,6 +638,12 @@ async def create_transcription(
         except LitePrerequisiteMissingError as exc:
             raise HTTPException(status_code=422, detail=exc.to_dict()) from exc
         except Exception as e:
+            logger.error(
+                "lite_transcription_failed",
+                job_id=str(job_id),
+                error=str(e),
+                engine_stderr=getattr(e, "stderr", None),
+            )
             if openai_mode:
                 raise_openai_error(
                     500,
@@ -780,6 +802,12 @@ async def create_transcription(
             await db.commit()
             raise HTTPException(status_code=422, detail=exc.to_dict()) from exc
         except Exception as e:
+            logger.error(
+                "lite_transcription_failed",
+                job_id=str(job.id),
+                error=str(e),
+                engine_stderr=getattr(e, "stderr", None),
+            )
             job.status = JobStatus.FAILED.value
             job.error = str(e)
             job.completed_at = datetime.now(UTC)

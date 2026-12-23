@@ -15,6 +15,33 @@ from dalston.engine_sdk.executors.env_manager import VenvEnvironmentManager
 from dalston.engine_sdk.executors.inproc_executor import InProcExecutor
 
 
+class VenvExecutionError(RuntimeError):
+    """Engine subprocess exited non-zero.
+
+    ``str(exc)`` is a one-line summary that is safe to show to API clients.
+    The full subprocess output is kept on ``stderr`` for server-side logs.
+    """
+
+    def __init__(self, *, engine_id: str, summary: str, stderr: str) -> None:
+        super().__init__(f"Venv executor failed for engine_id '{engine_id}': {summary}")
+        self.engine_id = engine_id
+        self.summary = summary
+        self.stderr = stderr
+
+
+def _summarize_stderr(stderr: str) -> str:
+    """Return the last non-empty line of subprocess output.
+
+    The child prints ``error: <message>`` as its final line; warnings and
+    tracebacks above it are diagnostics, not the cause.
+    """
+    for line in reversed(stderr.splitlines()):
+        stripped = line.strip()
+        if stripped:
+            return stripped.removeprefix("error: ")
+    return "engine process exited without output"
+
+
 class VenvExecutor(RuntimeExecutor):
     """Execute tasks in a configured virtualenv via subprocess."""
 
@@ -77,8 +104,10 @@ class VenvExecutor(RuntimeExecutor):
                 ) from exc
             if completed.returncode != 0:
                 stderr = completed.stderr.strip() or completed.stdout.strip()
-                raise RuntimeError(
-                    f"Venv executor failed for engine_id '{request.engine_id}': {stderr}"
+                raise VenvExecutionError(
+                    engine_id=request.engine_id,
+                    summary=_summarize_stderr(stderr),
+                    stderr=stderr,
                 )
 
             return _load_json_object(output_path)

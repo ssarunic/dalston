@@ -96,8 +96,16 @@ realtime-sdk = [
     "types-aiobotocore-s3>=3.0.0",
     "audioop-lts>=0.2.1;python_version>='3.13'",  # audioop removed in Python 3.13
 ]
-session-router = [
-    "redis>=7.0.0",
+# Everything the single-process lite server needs for a first transcript:
+# gateway + in-process orchestration + the faster-whisper batch engine.
+# No PyTorch: the lite batch path runs on CTranslate2 alone.
+lite = [
+    "dalston[gateway,orchestrator,engine-sdk]",
+    "faster-whisper>=1.2.1",
+    # faster-whisper 1.2.1 passes metadata_errors= to av.open(), which PyAV 19
+    # removed; it only requires av>=11, so cap it here until upstream catches up.
+    "av>=11,<19",
+    "numpy>=2.0",
 ]
 tools = [
     "nvidia-ml-py3>=7.352.0",  # pynvml for VRAM calibration (M84)
@@ -190,7 +198,6 @@ ignore_errors = true
 # TODO: Gradually enable type checking as modules are fixed
 [[tool.mypy.overrides]]
 module = [
-    "dalston.session_router.*",
     "dalston.realtime_sdk.*",
     "dalston.orchestrator.*",
     "dalston.engine_sdk.*",

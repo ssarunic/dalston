@@ -6,7 +6,7 @@
 | **Duration**       | 3–4 days                                                     |
 | **Dependencies**   | M57 (Ghost Server + Zero-Config CLI Bootstrap), M56 (Lite Mode Infra Backends) |
 | **Deliverable**    | Fixed default model, first-run smoke job in CI on Linux and macOS, time-to-first-transcript number published per run, dead-code removal, README rewritten around the local-server use case |
-| **Status**         | Not Started                                                  |
+| **Status**         | In Progress                                                  |
 
 ## User Story
 
@@ -232,12 +232,12 @@ make docs-check
 
 ## Checkpoint
 
-- [ ] First-run audit report written from a clean Linux and a clean macOS run
-- [ ] CLI default model resolves on a fresh lite server; catalog test in place
-- [ ] `--model` is honoured in lite mode; lite model source defaults to Hugging Face
-- [ ] `first-run` CI job green on Linux and macOS and required for merge
-- [ ] Cold and warm time-to-first-transcript visible in the job summary
-- [ ] `session-router` extra, shims, `tmp/`, `debug/`, root `PLAN.md` removed
-- [ ] Catalog generator no longer emits `stt-None-...`
-- [ ] README rewritten; no doc tells users to install an unpublished package
+- [x] First-run audit report written from a clean Linux run ([report](../../reports/M106-first-run-audit.md)); macOS is covered by CI, not yet by hand
+- [x] CLI default model resolves on a fresh lite server; catalog test in place
+- [x] `--model` is honoured in lite mode; lite model source defaults to Hugging Face
+- [ ] `first-run` CI job green on Linux and macOS and required for merge (job added; marking it required is a branch-protection setting)
+- [x] Cold and warm time-to-first-transcript visible in the job summary
+- [x] `session-router` extra, `orchestrator/registry.py` shim, `tmp/`, `debug/`, root `PLAN.md` removed (`realtime_registry.py` and `final-merger` kept; see report)
+- [x] Catalog generator no longer emits `stt-None-...`
+- [x] README rewritten; no doc tells users to install an unpublished package
 - [ ] Milestone statuses normalised and checked by `make docs-check`

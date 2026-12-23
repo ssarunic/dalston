@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-02T13:45:42.593859+00:00",
+  "generated_at": "2026-12-23T07:40:15.162720+00:00",
   "schema_version": "3.0",
   "engine_count": 16,
   "engines": {
@@ -48,7 +48,7 @@
       "stage": null,
       "type": null,
       "description": "Composite engine that runs transcription (faster-whisper), phoneme-level\nalignment (phoneme-align), and speaker diarization (pyannote-4.0),\nreturning a merged stage-keyed result.\n\nPipeline: transcribe and diarize run in parallel; align runs sequentially\nafter transcribe completes (it requires the transcript as input).\n\nThis is a Layer 2 composite engine per ENGINE_COMPOSABILITY \u00a75.\nChildren are called via HTTP \u2014 each must be running as a separate\nservice with M79 HTTP endpoints.\n\nChild URLs are resolved via Docker-DNS convention (service name as\nhostname) or explicit environment variable overrides:\n  DALSTON_CHILD_URL_FASTER_WHISPER=http://faster-whisper:9100\n  DALSTON_CHILD_URL_PHONEME_ALIGN=http://phoneme-align:9100\n  DALSTON_CHILD_URL_PYANNOTE_4_0=http://pyannote-4-0:9100",
-      "image": "dalston/stt-None-whisper-align-pyannote:1.1.0",
+      "image": "dalston/stt-combo-whisper-align-pyannote:1.1.0",
       "execution_profile": "container",
       "on_demand": false,
       "deployment": "compose",

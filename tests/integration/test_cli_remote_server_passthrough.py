@@ -52,14 +52,12 @@ def test_remote_server_bypasses_local_bootstrap(monkeypatch, tmp_path: Path) -> 
 
     mock_preflight = Mock(return_value=None)
     mock_server_ready = Mock(return_value=None)
-    mock_model_ready = Mock(return_value=None)
     monkeypatch.setattr(cli_main.transcribe, "run_preflight", mock_preflight)
     monkeypatch.setattr(
         cli_main.transcribe,
         "ensure_local_server_ready",
         mock_server_ready,
     )
-    monkeypatch.setattr(cli_main.transcribe, "ensure_model_ready", mock_model_ready)
 
     result = runner.invoke(
         cli_main.app,
@@ -79,4 +77,3 @@ def test_remote_server_bypasses_local_bootstrap(monkeypatch, tmp_path: Path) -> 
     assert _FakeDalston.instances[0].transcribe_models == ["auto"]
     mock_preflight.assert_not_called()
     mock_server_ready.assert_not_called()
-    mock_model_ready.assert_not_called()

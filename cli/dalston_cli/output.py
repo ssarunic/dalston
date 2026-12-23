@@ -86,7 +86,10 @@ def output_transcript(
         Path(output_path).write_text(content)
         error_console.print(f"Written to {output_path}")
     else:
-        console.print(content)
+        # Plain stdout, not rich: rich hard-wraps at the terminal width (80
+        # columns when piped), which puts raw newlines inside JSON strings,
+        # and it would interpret "[...]" in transcript text as markup.
+        typer.echo(content)
 
 
 def _job_to_json(job: Job) -> str:

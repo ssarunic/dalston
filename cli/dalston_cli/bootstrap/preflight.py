@@ -58,7 +58,7 @@ def _check_server_start_tool(settings: BootstrapSettings) -> None:
     if shutil.which("uvicorn") is None:
         raise PreflightError(
             "Missing required tool: uvicorn",
-            remediation='Install gateway extras, for example: pip install -e ".[gateway]".',
+            remediation='Install the local server, for example: pip install -e ".[lite]".',
         )
 
 

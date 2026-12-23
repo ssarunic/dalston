@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-- `dalston/`: core backend services and shared modules (`gateway/`, `orchestrator/`, `common/`, `db/`, `session_router/`).
+- `dalston/`: core backend services and shared modules (`gateway/`, `orchestrator/`, `common/`, `db/`).
 - `tests/`: primary test suite split into `unit/`, `integration/`, and `e2e/`.
 - `engines/`: pluggable transcription/diarization/alignment/realtime engine implementations.
 - `cli/`: Python CLI package (`dalston_cli`) with its own tests.

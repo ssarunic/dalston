@@ -85,7 +85,6 @@ class TestProfileValidationInLiteMode:
             patch(
                 "dalston_cli.commands.transcribe.ensure_local_server_ready"
             ) as mock_srv,
-            patch("dalston_cli.commands.transcribe.ensure_model_ready"),
         ):
             mock_bs.return_value = MagicMock(
                 target_is_local=lambda url: False,
