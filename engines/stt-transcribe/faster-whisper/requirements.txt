@@ -7,10 +7,10 @@ faster-whisper>=1.2.1
 # removed. faster-whisper only requires av>=11, so an unpinned install picks
 # PyAV 19 and every transcription fails. Drop the cap once faster-whisper
 # supports PyAV 19.
-av>=11,<19
+av>=18.1.1,<19
 
 # PyTorch for GPU support, model handling, and Silero VAD
-torch>=2.15.0
+torch>=2.16.0
 torchaudio>=2.11.1
 
 # Audio processing
