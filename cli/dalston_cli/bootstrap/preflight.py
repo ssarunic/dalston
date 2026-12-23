@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -55,9 +56,13 @@ def _check_disk_space(path: Path, min_free_bytes: int) -> None:
 def _check_server_start_tool(settings: BootstrapSettings) -> None:
     if not settings.enabled:
         return
-    if shutil.which("uvicorn") is None:
+    # The server is launched as `sys.executable -m uvicorn`, so what matters is
+    # that uvicorn is importable by this interpreter, not that a `uvicorn`
+    # executable is on PATH (it is not when the CLI runs from an unactivated
+    # virtualenv or a tool install).
+    if importlib.util.find_spec("uvicorn") is None:
         raise PreflightError(
-            "Missing required tool: uvicorn",
+            "Missing required package: uvicorn",
             remediation='Install the local server, for example: pip install -e ".[lite]".',
         )
 
