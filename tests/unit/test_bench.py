@@ -284,3 +284,28 @@ class TestReport:
             "hardware": {"description": "A10G 24 GB"}
         }
         assert "A10G 24 GB. Device: cpu." in report.render_table([row])
+
+
+class TestRunCommandErrors:
+    def test_install_hint_keeps_the_extra_name(self, monkeypatch) -> None:
+        """Rich must not swallow "[bench]" from the install hint."""
+        # main first: the command modules import each other through it.
+        from dalston_cli.main import app
+
+        from dalston_cli.commands import bench as bench_command  # isort: skip
+        from typer.testing import CliRunner
+
+        def missing_packages(name: str, limit: int):
+            raise datasets.DatasetError(
+                'Install them with: pip install "dalston-cli[bench]"'
+            )
+
+        monkeypatch.setattr(bench_command, "ensure_local_server", lambda server: None)
+        monkeypatch.setattr(bench_command.datasets, "prepare", missing_packages)
+
+        result = CliRunner().invoke(
+            app, ["bench", "run", "whisper-tiny", "--label", "test"]
+        )
+
+        assert result.exit_code == 1
+        assert 'pip install "dalston-cli[bench]"' in result.output
