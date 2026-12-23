@@ -2,10 +2,10 @@
 
 |                    |                                                              |
 | ------------------ | ------------------------------------------------------------ |
-| **Goal**           | Replace estimated accuracy and speed figures with measured ones, produced by one command anyone can run |
+| **Goal**           | Measured accuracy and speed per model, from one command      |
 | **Duration**       | 3–4 days                                                     |
 | **Dependencies**   | M106 (Truthful First Run), M108 (Short Model Names)          |
-| **Deliverable**    | `dalston bench run` and `dalston bench report`, a results format, a published table for the CPU Whisper models, tests |
+| **Deliverable**    | `dalston bench`, results format, published table, tests      |
 | **Status**         | Completed                                                    |
 
 ## User Story

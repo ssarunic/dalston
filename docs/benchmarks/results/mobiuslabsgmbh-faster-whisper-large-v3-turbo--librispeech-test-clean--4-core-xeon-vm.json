@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "requested_model": "whisper-turbo",
+  "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+  "samples": 200,
+  "audio_seconds": 1818.53,
+  "processing_seconds": 1667.17,
+  "wer": 0.01338,
+  "errors": {
+    "substitutions": 50,
+    "deletions": 4,
+    "insertions": 8,
+    "reference_words": 4634
+  },
+  "rtf": 0.9168,
+  "rtf_median": 1.1256,
+  "rtf_p90": 2.8232,
+  "normalizer": "basic-en-v1",
+  "short_name": "whisper-turbo",
+  "dataset": {
+    "name": "librispeech-test-clean",
+    "source": "openslr/librispeech_asr",
+    "license": "CC BY 4.0",
+    "subset": "first 200 by id"
+  },
+  "label": "4-core-xeon-vm",
+  "device": "cpu",
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "ram_gb": 15.7,
+    "os": "Linux x86_64"
+  },
+  "language": "en",
+  "date": "2026-12-23",
+  "cli_version": "0.2.0"
+}
