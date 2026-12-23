@@ -1,8 +1,20 @@
 [project]
 name = "dalston"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Modular, self-hosted audio transcription server"
+# The readme lives inside the package because the container builds copy only
+# pyproject.toml and dalston/ before installing.
+readme = "dalston/README.md"
+license = "Apache-2.0"
 requires-python = ">=3.11,<3.14"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
 dependencies = [
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",  # GHSA: NestedSecretsSettingsSource symlink traversal
@@ -133,9 +145,25 @@ dev = [
     "elevenlabs==2.80.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/ssarunic/dalston"
+Changelog = "https://github.com/ssarunic/dalston/blob/main/CHANGELOG.md"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "dalston/__init__.py"
+
+# The wheel is the `dalston` package only. The model catalog
+# (dalston/catalog/models/*.yaml) and the lite engine (dalston/engines/) are
+# inside it, so an installed server needs no repository checkout.
+[tool.hatch.build.targets.wheel]
+packages = ["dalston"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/dalston", "/alembic.ini", "/LICENSE", "/CHANGELOG.md"]
 
 [tool.ruff]
 line-length = 88
@@ -145,7 +173,7 @@ exclude = [
     ".venv",
     ".venv312",
     "__pycache__",
-    "alembic/versions",
+    "dalston/db/migrations/versions",
 ]
 
 [tool.ruff.lint]
@@ -184,7 +212,7 @@ warn_unused_ignores = false
 disallow_untyped_defs = false
 ignore_missing_imports = true
 exclude = [
-    "alembic/",
+    "dalston/db/migrations/",
     "engines/",
 ]
 

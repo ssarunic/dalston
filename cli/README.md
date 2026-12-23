@@ -4,13 +4,14 @@ Command-line client for a Dalston transcription server.
 
 ## Installation
 
-The packages are not on PyPI yet. Install from a checkout of the repository:
-
 ```bash
-pip install -e ./sdk -e ./cli
+pip install dalston-cli             # client for a server running elsewhere
+pip install "dalston-cli[local]"    # client plus the local server
 ```
 
-To also run the local server that `dalston transcribe` starts on demand:
+With the `local` extra, `dalston transcribe` starts a server on your machine on
+first use. Releases start with v0.2.0; to run an unreleased version, install
+from a checkout of the repository:
 
 ```bash
 pip install -e ".[lite]" -e ./sdk -e ./cli

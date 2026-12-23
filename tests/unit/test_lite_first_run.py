@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -148,3 +149,67 @@ class TestCliJsonOutput:
         output_transcript(job, "json", None)
         parsed = json.loads(capsys.readouterr().out)
         assert parsed["text"] == long_text
+
+
+# ---------------------------------------------------------------------------
+# M107: the local server must not depend on a repository checkout
+# ---------------------------------------------------------------------------
+
+
+def test_catalog_is_package_data() -> None:
+    import dalston
+    from dalston.catalog import MODELS_DIR
+
+    assert Path(dalston.__file__).parent in MODELS_DIR.parents
+    assert list(MODELS_DIR.glob("*.yaml"))
+
+
+def test_lite_transcribe_engine_is_an_importable_module(monkeypatch, tmp_path) -> None:
+    """The default engine reference resolves from any working directory."""
+    from dalston.config import Settings
+    from dalston.engine_sdk.engine_loader import _import_engine_module
+
+    engine_ref = Settings.model_fields["lite_transcribe_engine_ref"].default
+    module_name, class_name = engine_ref.split(":")
+    assert "/" not in module_name
+
+    monkeypatch.chdir(tmp_path)
+    assert hasattr(_import_engine_module(module_name), class_name)
+
+
+def test_migration_scripts_ship_inside_the_package(monkeypatch, tmp_path) -> None:
+    import dalston
+    from dalston.db import migrate
+
+    monkeypatch.chdir(tmp_path)
+    cfg = migrate._make_alembic_config("sqlite+aiosqlite:///x.db")
+    script_location = Path(cfg.get_main_option("script_location"))
+
+    assert Path(dalston.__file__).parent in script_location.parents
+    assert (script_location / "env.py").exists()
+    assert list((script_location / "versions").glob("*.py"))
+
+
+def test_api_key_expiry_accepts_naive_timestamps() -> None:
+    """SQLite returns naive datetimes; they are read as UTC."""
+    from datetime import datetime
+
+    from dalston.gateway.services.auth import _as_utc
+
+    naive = datetime(2099, 12, 31)
+    assert _as_utc(naive).tzinfo is not None
+    assert _as_utc(naive).replace(tzinfo=None) == naive
+
+
+def test_published_packages_share_one_version() -> None:
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [sys.executable, str(repo_root / "scripts" / "check_versions.py")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

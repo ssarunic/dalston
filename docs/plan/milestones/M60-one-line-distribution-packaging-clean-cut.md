@@ -8,6 +8,8 @@
 | **Deliverable** | Distribution channels (pip + installer/binary path as scoped), one-line install bootstrap, reproducible artifacts, and cross-platform smoke validation |
 | **Status** | Not Started |
 
+**Status note:** Re-scoped on 2026-12-23. [M107](M107-release-pipeline-v0-2.md) delivered the first slice: the pip channel (`dalston`, `dalston-sdk`, `dalston-cli` with a `local` extra), one CPU Docker image, a single version across packages, and a tag-driven release workflow gated on a real transcription. What remains for M60 is everything M107 left out: an installer script, a Homebrew formula or standalone binaries, signing, SBOM and provenance attestations, a GPU lite image, upgrade and rollback contracts, and Windows. Read the outcomes and phases below with that in mind; items M107 already covers are done.
+
 Dependency clarification:
 
 1. M57 defines desired first-run behavior; M60 packages and distributes that behavior safely.

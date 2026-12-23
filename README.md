@@ -32,7 +32,24 @@ dalston transcribe tests/audio/test_merged.wav --format json
 
 The first run starts a local server in the background and downloads the default model (`Systran/faster-whisper-base`, about 145 MB). It runs on CPU. CI runs this exact path on Linux and macOS on every change ([`scripts/first_run_smoke.sh`](scripts/first_run_smoke.sh)) and reports how long it takes.
 
-Pick another model with `--model`, for example `--model Systran/faster-whisper-large-v3`. Run commands from the repository root for now; installable packages are the next milestone.
+Pick another model with `--model`, for example `--model Systran/faster-whisper-large-v3`. Once installed, `dalston` works from any directory.
+
+### Install from a release
+
+Releases start with v0.2.0. From that release on you do not need the repository:
+
+```bash
+uv tool install "dalston-cli[local]"     # or: pip install "dalston-cli[local]"
+dalston transcribe meeting.wav
+```
+
+or run the server as one container:
+
+```bash
+docker run -p 8000:8000 -v dalston-data:/data ghcr.io/ssarunic/dalston:lite
+```
+
+See [Installation](docs/guides/installation.md) for both channels, and [CHANGELOG.md](CHANGELOG.md) for what each release contains.
 
 ### What the local server does not do yet
 

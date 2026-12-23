@@ -1000,7 +1000,7 @@ class ModelRegistryService:
 
         Args:
             db: Database session
-            models_dir: Directory containing model YAMLs. Defaults to repo/models/
+            models_dir: Directory containing model YAMLs. Defaults to the packaged catalog
 
         Returns:
             Dict with counts: {"created": N, "updated": N, "preserved": N}

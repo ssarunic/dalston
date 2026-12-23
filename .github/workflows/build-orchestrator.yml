@@ -19,7 +19,6 @@ on:
       - 'dalston/**'
       - 'docker/Dockerfile.orchestrator'
       - 'pyproject.toml'
-      - 'alembic/**'
     tags: ['v*']
   workflow_dispatch:
 

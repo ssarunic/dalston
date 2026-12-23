@@ -63,7 +63,7 @@ def _check_server_start_tool(settings: BootstrapSettings) -> None:
     if importlib.util.find_spec("uvicorn") is None:
         raise PreflightError(
             "Missing required package: uvicorn",
-            remediation='Install the local server, for example: pip install -e ".[lite]".',
+            remediation='Install the local server: pip install "dalston-cli[local]".',
         )
 
 

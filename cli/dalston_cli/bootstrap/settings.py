@@ -11,7 +11,7 @@ _TRUE_VALUES = {"1", "true", "yes", "y", "on"}
 _FALSE_VALUES = {"0", "false", "no", "n", "off"}
 
 DEFAULT_LOCAL_SERVER_URL = "http://127.0.0.1:8000"
-# Must be an ID from the model catalog (models/*.yaml); a test enforces it.
+# Must be an ID from the model catalog (dalston/catalog/models/*.yaml); a test enforces it.
 DEFAULT_MODEL = "Systran/faster-whisper-base"
 
 

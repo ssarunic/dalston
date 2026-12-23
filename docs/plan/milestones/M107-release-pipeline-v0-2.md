@@ -6,7 +6,21 @@
 | **Duration**       | 5–7 days                                                     |
 | **Dependencies**   | M106 (Truthful First Run), M57 (Ghost Server + Zero-Config CLI Bootstrap), M59 (Runtime Isolation Profiles) |
 | **Deliverable**    | Lite engine and model catalog packaged in the wheel, `local` install extra, tag-driven release workflow, `ghcr.io/.../dalston:lite` multi-arch image, release-gated smoke test, changelog, tag `v0.2.0` |
-| **Status**         | Not Started                                                  |
+| **Status**         | In Progress                                                  |
+
+**Status note:** Everything that can be done in the repository is done and gated in CI. The release itself is not: the PyPI names must be registered with trusted publishing and the `v0.2.0` tag pushed, both by the repository owner.
+
+## Implementation notes
+
+Differences from the plan below, and things found on the way:
+
+- **Versions are static, not derived from the tag.** `hatch-vcs` needs git metadata, and the container builds copy only `pyproject.toml` and `dalston/` before installing. Each package reads its version from its own module; `scripts/check_versions.py` fails CI when they disagree and fails the release when the tag does not match.
+- **The database migrations moved into the package** (`alembic/` → `dalston/db/migrations/`). Outside a checkout the server could not create its database, which broke every configuration that needs one, including API-key security and so the Docker image.
+- **The local server can now run with API-key security.** Admin-key bootstrap was skipped in lite mode, and key expiry compared an aware timestamp with the naive one SQLite returns.
+- **The `dalston` package has its own short readme** (`dalston/README.md`) for the same container-build reason.
+- **The image is built from source in a build stage**, not from wheels passed in, so `docker build` works on its own. The release workflow builds it once for the smoke test (amd64) and again for both platforms when publishing.
+- **`dalston[lite]` installs without PyTorch.** Measured in M106: about 510 MB in a clean virtualenv.
+- `dalston serve` was not added; the image runs `python -m uvicorn` directly.
 
 ## User Story
 
@@ -261,12 +275,12 @@ pip index versions dalston dalston-sdk dalston-cli
 ## Checkpoint
 
 - [ ] PyPI names secured; trusted publishing configured
-- [ ] Lite server starts and transcribes from a directory that is not the repo
-- [ ] `dalston[lite]` installs without PyTorch (or the reason it cannot is documented)
-- [ ] `dalston-cli[local]` one-line install works on Linux and macOS
-- [ ] One licence and one Python floor across the three packages
-- [ ] `dalston:lite` image published for amd64 and arm64, not open by default
-- [ ] Release workflow refuses to publish when the smoke gate fails
-- [ ] `CHANGELOG.md` and GitHub release for `v0.2.0`
-- [ ] README quickstart is the published install command
-- [ ] M60 re-scoped to the remaining channels
+- [x] Lite server starts and transcribes from a directory that is not the repo (CI: `first-run`, built wheels)
+- [x] `dalston[lite]` installs without PyTorch (or the reason it cannot is documented)
+- [ ] `dalston-cli[local]` one-line install works on Linux and macOS (works from built wheels in CI; from PyPI once published)
+- [x] One licence and one Python floor across the three packages
+- [ ] `dalston:lite` image published for amd64 and arm64, not open by default (image builds and is smoke-tested in CI with API-key security on; published by the first tag)
+- [x] Release workflow refuses to publish when the smoke gate fails (publish jobs `need` both smoke jobs; not yet exercised by a real tag)
+- [ ] `CHANGELOG.md` and GitHub release for `v0.2.0` (changelog written; release created by the tag)
+- [ ] README quickstart is the published install command (README documents it as available from v0.2.0; switch the primary command once published)
+- [x] M60 re-scoped to the remaining channels

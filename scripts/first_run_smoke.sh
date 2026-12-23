@@ -7,6 +7,11 @@
 #
 # Usage: scripts/first_run_smoke.sh
 # Optional environment:
+#   SMOKE_WHEEL_DIR  directory of built wheels (dalston, dalston-sdk,
+#                    dalston-cli). When set, the script installs
+#                    "dalston-cli[local]" from those files and runs from an
+#                    empty directory outside the checkout, as a release would.
+#                    When unset it installs the checkout in editable mode.
 #   SMOKE_MODEL   model to transcribe with (default: Systran/faster-whisper-tiny)
 #   SMOKE_AUDIO   audio file (default: tests/audio/test_merged.wav)
 #   SMOKE_PYTHON  python version for the virtualenv (default: 3.12)
@@ -17,7 +22,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 SMOKE_MODEL="${SMOKE_MODEL:-Systran/faster-whisper-tiny}"
-SMOKE_AUDIO="${SMOKE_AUDIO:-tests/audio/test_merged.wav}"
+SMOKE_AUDIO="${SMOKE_AUDIO:-$REPO_ROOT/tests/audio/test_merged.wav}"
+SMOKE_AUDIO="$(cd "$(dirname "$SMOKE_AUDIO")" && pwd)/$(basename "$SMOKE_AUDIO")"
+SMOKE_WHEEL_DIR="${SMOKE_WHEEL_DIR:-}"
 SMOKE_PYTHON="${SMOKE_PYTHON:-3.12}"
 SMOKE_PORT="${SMOKE_PORT:-8765}"
 
@@ -71,8 +78,18 @@ t_start="$(now)"
 
 echo "==> Installing into a fresh virtualenv (python ${SMOKE_PYTHON})"
 uv venv --quiet --python "$SMOKE_PYTHON" "$VENV"
-# Keep this line identical to the README quickstart.
-uv pip install --quiet --python "$VENV/bin/python" -e ".[lite]" -e ./sdk -e ./cli
+if [ -n "$SMOKE_WHEEL_DIR" ]; then
+  SMOKE_WHEEL_DIR="$(cd "$SMOKE_WHEEL_DIR" && pwd)"
+  cli_wheel="$(ls "$SMOKE_WHEEL_DIR"/dalston_cli-*.whl)"
+  # Our three packages come from the built files; everything else from PyPI.
+  uv pip install --quiet --python "$VENV/bin/python" \
+    --find-links "$SMOKE_WHEEL_DIR" "${cli_wheel}[local]"
+  # Run from an empty directory so nothing can be read from the checkout.
+  mkdir -p "$WORK_DIR/cwd"
+  cd "$WORK_DIR/cwd"
+else
+  uv pip install --quiet --python "$VENV/bin/python" -e ".[lite]" -e ./sdk -e ./cli
+fi
 t_installed="$(now)"
 
 echo "==> Cold run (starts the server, downloads ${SMOKE_MODEL})"

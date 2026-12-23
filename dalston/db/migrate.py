@@ -190,21 +190,19 @@ async def _get_current_revision(engine) -> str | None:
 def _make_alembic_config(
     database_url: str,
 ):  # type annotation omitted: Config imported lazily
-    """Build an Alembic Config pointed at this package's alembic.ini."""
+    """Build an Alembic Config for the migrations shipped in this package.
+
+    The scripts live in ``dalston/db/migrations`` so an installed server can
+    migrate its database without a repository checkout or an ``alembic.ini``.
+    """
     from alembic.config import Config
 
-    # Locate alembic.ini relative to this file's package root
-    here = Path(__file__).resolve()
-    # Walk up to find the repo root (contains alembic.ini)
-    repo_root = here
-    for _ in range(10):
-        repo_root = repo_root.parent
-        if (repo_root / "alembic.ini").exists():
-            break
-    else:
-        raise MigrationError("Could not locate alembic.ini in parent directories.")
+    script_location = Path(__file__).resolve().parent / "migrations"
+    if not (script_location / "env.py").exists():
+        raise MigrationError(f"Migration scripts not found at {script_location}.")
 
-    cfg = Config(str(repo_root / "alembic.ini"))
+    cfg = Config()
+    cfg.set_main_option("script_location", str(script_location))
     cfg.set_main_option("sqlalchemy.url", database_url)
     # Signal to env.py not to override the URL with the DATABASE_URL env var.
     cfg.attributes["_dalston_url_set"] = True

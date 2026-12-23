@@ -44,7 +44,7 @@ from dalston.engine_sdk.sidecar_http import (
 
 #: FluidAudio Hugging Face repo id for the pyannote community-1 Core ML
 #: bundle; the server's model key and the ``source`` / ``loaded_model_id``
-#: of ``models/fluidaudio-speaker-diarization.yaml``.
+#: of ``dalston/catalog/models/fluidaudio-speaker-diarization.yaml``.
 SPEAKER_DIARIZATION_REPO = "FluidInference/speaker-diarization-coreml"
 
 DEFAULT_SERVER_URL = "http://127.0.0.1:9200"

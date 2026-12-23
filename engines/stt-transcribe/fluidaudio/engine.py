@@ -49,7 +49,7 @@ from dalston.engine_sdk.sidecar_http import (
 
 #: FluidAudio Hugging Face repo ids. These are the model keys the server
 #: understands and the ``source`` / ``loaded_model_id`` of the matching
-#: entries in ``models/``. Kept in step with FluidAudio's ``Repo`` enum; the
+#: entries in ``dalston/catalog/models/``. Kept in step with FluidAudio's ``Repo`` enum; the
 #: same ids appear in dalston-mobile's FluidTranscriptionEngine.swift.
 PARAKEET_V3_REPO = "FluidInference/parakeet-tdt-0.6b-v3-coreml"
 PARAKEET_ULTRA_REPO = "FluidInference/parakeet-ultra-coreml"

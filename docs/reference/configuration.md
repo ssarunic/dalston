@@ -23,7 +23,7 @@ remain documented with their engine or subsystem.
 | `AWS_SECRET_ACCESS_KEY` | unset |  |
 | `DALSTON_LITE_ARTIFACTS_DIR` | `./.dalston/artifacts` |  |
 | `DALSTON_LITE_TRANSCRIBE_BACKEND` | `real` | Lite transcribe backend. 'real': execute a local engine engine_id (default). 'stub': use deterministic placeholder transcript. |
-| `DALSTON_LITE_TRANSCRIBE_ENGINE_REF` | `engines/stt-transcribe/faster-whisper/batch_engine.py:FasterWhisperBatchEngine` | Engine reference used by lite transcribe backend when backend='real'. |
+| `DALSTON_LITE_TRANSCRIBE_ENGINE_REF` | `dalston.engines.faster_whisper:FasterWhisperBatchEngine` | Engine reference used by lite transcribe backend when backend='real'. |
 | `DALSTON_LITE_DIARIZE_BACKEND` | `real` | Lite diarize backend. 'real': execute a local engine engine_id (default). 'stub': use deterministic placeholder diarization. |
 | `DALSTON_LITE_DIARIZE_ENGINE_REF` | `engines/stt-diarize/nemo-msdd/engine.py:NemoMSDDEngine` | Engine reference used by lite diarize backend when backend='real'. |
 | `DALSTON_LITE_DIARIZE_RUNTIME_MODEL_ID` | `nvidia/diar-msdd-telephonic` | Default loaded_model_id injected into lite diarize config when omitted. |

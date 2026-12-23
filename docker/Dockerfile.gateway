@@ -41,11 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy and install Python dependencies
 COPY pyproject.toml .
 COPY alembic.ini .
-COPY alembic/ alembic/
 COPY dalston/ dalston/
-
-# Copy model YAML definitions for auto-seeding (M46)
-COPY models/ models/
 
 RUN pip install --no-cache-dir -e ".[gateway]"
 

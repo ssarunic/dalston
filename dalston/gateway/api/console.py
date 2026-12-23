@@ -27,6 +27,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dalston import __version__
 from dalston.common.audit import AuditService
 from dalston.common.events import publish_job_cancel_requested
 from dalston.common.models import JobStatus, TaskStatus
@@ -90,7 +91,7 @@ class SystemStatus(BaseModel):
     """System health status."""
 
     healthy: bool
-    version: str = "0.1.0"
+    version: str = __version__
 
 
 class BatchStats(BaseModel):

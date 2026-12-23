@@ -1,0 +1,50 @@
+# Dalston lite: the whole server in one CPU container.
+#
+# Gateway, orchestrator and the faster-whisper engine run in one process with
+# SQLite and local files. No Redis, Postgres or object storage.
+#
+#   docker build -f docker/Dockerfile.lite -t dalston:lite .
+#   docker run -p 8000:8000 -v dalston-data:/data dalston:lite
+#
+# The container listens on all interfaces, so API-key security stays on. On
+# first start it logs a generated admin key; pass -e DALSTON_API_KEY=... to
+# choose the key yourself.
+
+FROM python:3.13-slim AS build
+WORKDIR /src
+RUN pip install --no-cache-dir build
+COPY pyproject.toml ./
+COPY dalston/ dalston/
+RUN python -m build --wheel --outdir /wheels .
+
+FROM python:3.13-slim
+LABEL org.opencontainers.image.title="Dalston (lite)" \
+      org.opencontainers.image.description="Self-hosted speech-to-text server, single CPU container" \
+      org.opencontainers.image.source="https://github.com/ssarunic/dalston" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+COPY --from=build /wheels /wheels
+RUN whl="$(ls /wheels/dalston-*.whl)" \
+    && pip install --no-cache-dir "${whl}[lite]" \
+    && rm -rf /wheels \
+    && useradd --create-home --uid 10001 dalston \
+    && mkdir -p /data \
+    && chown dalston:dalston /data
+
+ENV DALSTON_MODE=lite \
+    DALSTON_SECURITY_MODE=api_key \
+    DALSTON_LITE_DATABASE_URL=sqlite+aiosqlite:////data/lite.db \
+    DALSTON_LITE_ARTIFACTS_DIR=/data/artifacts \
+    DALSTON_MODEL_DIR=/data/models \
+    HF_HOME=/data/models/huggingface \
+    PYTHONUNBUFFERED=1
+
+USER dalston
+WORKDIR /data
+VOLUME /data
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
+
+CMD ["python", "-m", "uvicorn", "dalston.gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
