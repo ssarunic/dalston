@@ -49,8 +49,8 @@ class LiteMsg:
         "'{profile}'. {remediation}"
     )
     MODEL_UNKNOWN = (
-        "Model '{model}' is not in the model catalog. Use a catalog ID such "
-        "as 'Systran/faster-whisper-base', or a Hugging Face repository ID."
+        "Model '{model}' is not in the model catalog. Use a short name such "
+        "as 'whisper-base', a catalog ID, or a Hugging Face repository ID."
     )
     MODEL_WRONG_ENGINE = (
         "Model '{model}' runs on the '{model_engine}' engine, but lite mode "

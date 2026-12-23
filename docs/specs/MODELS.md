@@ -7,6 +7,52 @@ Comprehensive reference for speech-to-text model selection in Dalston's modular 
 
 ---
 
+## Model Names
+
+Every model in the catalog (`dalston/catalog/models/*.yaml`) has a canonical
+id, usually the publisher's repository id, and one or more short names:
+
+```yaml
+id: Systran/faster-whisper-large-v3
+aliases:
+  - whisper-large-v3
+  - accurate
+```
+
+A short name is accepted wherever a model id is: the `model` parameter of the
+native batch and real-time APIs, the model routes (`/v1/models/{name}`), and
+the CLI (`--model`, `dalston pull`). The server resolves it to the canonical
+id, and only the canonical id is stored on jobs, sessions and tasks. Matching
+ignores case.
+
+Rules, checked when the catalog loads, in the unit tests and by
+`scripts/validate_model_aliases.py`:
+
+- 3 to 40 characters of lowercase letters, digits, `.` and `-`. No slash, so a
+  short name can never be confused with a Hugging Face repository id.
+- The shape is `family[-size][-version]`: `whisper-base`, `whisper-large-v3`,
+  `whisper-turbo`, `distil-whisper-large-v3`, `parakeet-v3`, `voxtral-mini`,
+  `pyannote-community-1`.
+- A short name names the model, not the runtime. Where the same weights exist
+  for several runtimes, one build has the plain name and the others carry a
+  suffix: `parakeet-v3` (NeMo), `parakeet-v3-onnx`, `parakeet-v3-coreml`.
+- Every model has at least one. A short name may not equal a model id, another
+  short name, or an OpenAI or ElevenLabs product name (`whisper-1`,
+  `scribe_v1`, ...); those are handled by the compatibility layers.
+
+Three tier names move between models over time, so scripts that use them get
+better models without changing. Each is on exactly one transcribe model that
+runs on CPU:
+
+| Tier | Currently |
+| --- | --- |
+| `fast` | `whisper-base` |
+| `balanced` | `whisper-turbo` |
+| `accurate` | `whisper-large-v3` |
+
+To add a model that an existing engine can load, add one YAML file with an
+`aliases` list. No code change is needed.
+
 ## Pipeline Stages & Primary Models
 
 | Stage | Primary Model | Purpose | Swappable With |

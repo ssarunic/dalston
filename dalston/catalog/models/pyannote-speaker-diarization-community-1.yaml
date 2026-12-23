@@ -1,5 +1,7 @@
 schema_version: "1.1"
 id: pyannote/speaker-diarization-community-1
+aliases:
+  - pyannote-community-1
 engine_id: pyannote-4.0
 loaded_model_id: pyannote/speaker-diarization-community-1
 

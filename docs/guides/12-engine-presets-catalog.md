@@ -53,6 +53,10 @@ block. **RTF = processing-time / audio-duration**, so lower is faster
   blows the official OpenAI implementation out of the water on GPU.
 - **Default model:** `large-v3-turbo` (`/models/faster-whisper`). Smaller
   variants like `base`, `small`, `medium` are also supported.
+- **Short names:** `whisper-tiny`, `whisper-base`, `whisper-small`,
+  `whisper-medium`, `whisper-large-v3`, `whisper-turbo`,
+  `distil-whisper-large-v3`. The tiers `fast`, `balanced` and `accurate` point
+  at `whisper-base`, `whisper-turbo` and `whisper-large-v3`.
 - **Strengths:** language coverage, robustness on noisy audio, optional GPU
   (the same image runs on CPU at RTF 0.4).
 - **Tradeoffs:** Whisper does not produce reliable word-level timestamps on

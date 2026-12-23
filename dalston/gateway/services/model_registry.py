@@ -32,6 +32,7 @@ import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dalston.catalog.aliases import resolve_alias, suggest
 from dalston.common.model_selection_keys import ACTIVE_MODEL_SELECTOR_KEYS
 from dalston.common.s3 import get_s3_client
 from dalston.config import get_settings
@@ -58,7 +59,15 @@ class ModelNotFoundError(Exception):
 
     def __init__(self, model_id: str) -> None:
         self.model_id = model_id
-        super().__init__(f"Model not found: {model_id}")
+        self.suggestions = suggest(model_id)
+        super().__init__(self.describe("Model not found: {model_id}"))
+
+    def describe(self, template: str) -> str:
+        """Format ``template`` with the model id and append close matches."""
+        message = template.format(model_id=self.model_id)
+        if self.suggestions:
+            message += f" Did you mean: {', '.join(self.suggestions)}?"
+        return message
 
 
 class ModelNotDownloadedError(Exception):
@@ -157,19 +166,32 @@ class ModelRegistryService:
         db: AsyncSession,
         model_id: str,
     ) -> ModelRegistryModel | None:
-        """Get a model by ID.
+        """Get a model by ID or short name.
+
+        Every lookup by name goes through here, so a short name
+        ("whisper-large-v3") is accepted wherever a model id is.
 
         Args:
             db: Database session
-            model_id: Dalston model ID (e.g., "parakeet-tdt-1.1b")
+            model_id: Registry id or catalog alias
 
         Returns:
             Model if found, None otherwise
         """
         result = await db.execute(
-            select(ModelRegistryModel).where(ModelRegistryModel.id == model_id)
+            select(ModelRegistryModel).where(
+                ModelRegistryModel.id == resolve_alias(model_id)
+            )
         )
         return result.scalar_one_or_none()
+
+    async def resolve_model_id(self, db: AsyncSession, name: str) -> str:
+        """Return the canonical registry id for an id or short name.
+
+        Raises:
+            ModelNotFoundError: If nothing matches; carries close matches.
+        """
+        return (await self.get_model_or_raise(db, name)).id
 
     async def get_model_or_raise(
         self,
@@ -262,6 +284,7 @@ class ModelRegistryService:
             model_id: Model ID
             status: New status (not_downloaded, downloading, ready, failed)
         """
+        model_id = resolve_alias(model_id)
         values: dict[str, object | None] = {
             "status": status,
             "progress_updated_at": datetime.now(UTC),
@@ -348,6 +371,7 @@ class ModelRegistryService:
             ModelNotFoundError: If model doesn't exist in registry
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
         settings = get_settings()
 
         if model.status == "ready" and not force:
@@ -450,13 +474,16 @@ class ModelRegistryService:
                 def close(self) -> None:
                     self._sync_total()
 
-            # Download from HuggingFace to temp directory
+            # Distributed: download to a temp directory, then upload to S3 for
+            # the engines. Lite: download straight into the Hugging Face cache
+            # the in-process engine reads; there is no object store.
+            lite = settings.runtime_mode == "lite"
             temp_dir = Path(tempfile.mkdtemp(prefix="dalston-model-"))
             try:
                 downloaded_path_str = await asyncio.to_thread(
                     snapshot_download,
                     hf_repo_id,
-                    local_dir=str(temp_dir),
+                    local_dir=None if lite else str(temp_dir),
                     force_download=force,
                     tqdm_class=_SnapshotProgressBar,
                 )
@@ -467,18 +494,21 @@ class ModelRegistryService:
                     f.stat().st_size for f in downloaded_path.rglob("*") if f.is_file()
                 )
 
-                logger.info(
-                    "uploading_model_to_s3",
-                    model_id=model_id,
-                    size_mb=round(size_bytes / 1024 / 1024, 1),
-                )
+                if lite:
+                    s3_uri = str(downloaded_path)
+                else:
+                    logger.info(
+                        "uploading_model_to_s3",
+                        model_id=model_id,
+                        size_mb=round(size_bytes / 1024 / 1024, 1),
+                    )
 
-                # Upload to S3
-                s3_uri = await self._upload_model_to_s3(
-                    local_path=downloaded_path,
-                    model_id=model_id,
-                    bucket=settings.s3_bucket,
-                )
+                    # Upload to S3
+                    s3_uri = await self._upload_model_to_s3(
+                        local_path=downloaded_path,
+                        model_id=model_id,
+                        bucket=settings.s3_bucket,
+                    )
 
             finally:
                 stop_progress_poll.set()
@@ -732,6 +762,7 @@ class ModelRegistryService:
             ModelInUseError: If model has pending/processing jobs
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         # Check if model is in use by pending jobs
         job_count = await self._check_model_in_use(db, model_id)
@@ -975,6 +1006,7 @@ class ModelRegistryService:
             ModelNotDownloadedError: If model is not downloaded
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         if model.status != "ready":
             raise ModelNotDownloadedError(model_id)
@@ -1104,6 +1136,7 @@ class ModelRegistryService:
             ModelNotFoundError: If model doesn't exist
         """
         model = await self.get_model_or_raise(db, model_id)
+        model_id = model.id  # canonical id, in case a short name was passed
 
         # Update allowed fields
         allowed_fields = {

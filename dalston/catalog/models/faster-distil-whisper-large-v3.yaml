@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: Systran/faster-distil-whisper-large-v3
+aliases:
+  - distil-whisper-large-v3
 engine_id: faster-whisper
 loaded_model_id: "Systran/faster-distil-whisper-large-v3"  # HF repo passed to WhisperModel()
 

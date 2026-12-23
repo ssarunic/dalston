@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: istupakov/parakeet-rnnt-0.6b-onnx
+aliases:
+  - parakeet-rnnt-0.6b-onnx
 engine_id: onnx
 loaded_model_id: "istupakov/parakeet-rnnt-0.6b-onnx"  # HuggingFace model ID
 

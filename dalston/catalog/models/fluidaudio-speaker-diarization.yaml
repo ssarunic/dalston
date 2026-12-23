@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: fluidaudio/speaker-diarization
+aliases:
+  - pyannote-coreml
 engine_id: fluidaudio-pyannote
 # source and loaded_model_id are the SAME string on purpose; see
 # fluidaudio-parakeet-tdt-0.6b-v3.yaml.

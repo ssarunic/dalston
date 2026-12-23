@@ -135,7 +135,7 @@ def transcribe(
         typer.Option(
             "--model",
             "-m",
-            help="Engine ID (e.g., faster-whisper-base, parakeet-0.6b) or 'auto' for auto-selection.",
+            help="Model short name (whisper-base, whisper-turbo, parakeet-v3), tier (fast, balanced, accurate), full id, or 'auto'.",
         ),
     ] = "auto",
     language: Annotated[
@@ -305,7 +305,7 @@ def transcribe(
 
         dalston transcribe audio.mp3 --model whisper-base  # Use faster model
 
-        dalston transcribe audio.mp3 -m fast  # Use 'fast' alias (distil-whisper)
+        dalston transcribe audio.mp3 -m accurate  # Tier name: fast, balanced or accurate
 
         dalston transcribe medical.mp3 -v cardiology -v ECG -v arrhythmia  # Vocabulary hints
 

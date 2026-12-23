@@ -11,6 +11,7 @@ from uuid import UUID
 
 import structlog
 
+from dalston.catalog.aliases import resolve_alias
 from dalston.common.redis import get_redis as _get_redis
 from dalston.common.registry import UnifiedEngineRegistry
 from dalston.config import get_settings
@@ -226,6 +227,8 @@ async def resolve_rt_routing(
     Raises:
         ValueError: If the resolved model does not support the requested language.
     """
+    # A short name becomes the canonical id before any routing decision.
+    requested_model = resolve_alias(requested_model) if requested_model else None
     routing_model = requested_model or None
     model_engine_id: str | None = None
     valid_engine_ids: set[str] | None = None

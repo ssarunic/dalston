@@ -11,8 +11,10 @@ _TRUE_VALUES = {"1", "true", "yes", "y", "on"}
 _FALSE_VALUES = {"0", "false", "no", "n", "off"}
 
 DEFAULT_LOCAL_SERVER_URL = "http://127.0.0.1:8000"
-# Must be an ID from the model catalog (dalston/catalog/models/*.yaml); a test enforces it.
-DEFAULT_MODEL = "Systran/faster-whisper-base"
+# A tier name from the model catalog (dalston/catalog/models/*.yaml). The
+# server decides which model it means, so the default can improve without a
+# CLI release. A test checks that the catalog defines it.
+DEFAULT_MODEL = "fast"
 
 
 def _parse_bool(value: str | None, default: bool) -> bool:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from dalston.catalog.aliases import resolve_alias, suggest
 from dalston.gateway.services.model_yaml_loader import ModelYAMLEntry, load_model_yamls
 from dalston.orchestrator.lite_messages import LiteMsg
 
@@ -63,6 +64,7 @@ def resolve_lite_transcribe_model(
     # "that engine's default model".
     if not model_id or model_id.lower() == "auto" or model_id == engine_id:
         model_id = default
+    model_id = resolve_alias(model_id)
 
     entry = _catalog_by_id().get(model_id)
     if entry is not None:
@@ -83,6 +85,8 @@ def resolve_lite_transcribe_model(
         # engine fetch it. A wrong ID fails at download with a clear message.
         return model_id
 
-    raise LiteModelNotAvailableError(
-        model_id, LiteMsg.MODEL_UNKNOWN.format(model=model_id)
-    )
+    message = LiteMsg.MODEL_UNKNOWN.format(model=model_id)
+    close = suggest(model_id)
+    if close:
+        message += f" Did you mean: {', '.join(close)}?"
+    raise LiteModelNotAvailableError(model_id, message)

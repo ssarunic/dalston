@@ -104,7 +104,7 @@ def _get_model(
     if response.status_code == 404:
         raise ModelBootstrapError(
             f"Model '{model_id}' is not registered on this server.",
-            remediation="Choose a valid --model or register the model first.",
+            remediation=_not_found_remediation(response),
         )
     if response.status_code >= 400:
         raise ModelBootstrapError(
@@ -193,3 +193,14 @@ def ensure_model_ready(
     finally:
         if owns_client:
             http_client.close()
+
+
+def _not_found_remediation(response: httpx.Response) -> str:
+    """Use the server's own message when it suggests close matches."""
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        detail = None
+    if isinstance(detail, str) and "Did you mean" in detail:
+        return detail[detail.index("Did you mean") :]
+    return "Choose a valid --model (see `dalston models list`) or register the model first."

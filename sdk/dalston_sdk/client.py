@@ -741,6 +741,7 @@ class Dalston:
                     name=m.get("name"),
                     engine_id=m.get("engine_id"),
                     loaded_model_id=m.get("loaded_model_id"),
+                    aliases=list(m.get("aliases") or []),
                     source=m.get("source"),
                     size_gb=m.get("size_gb"),
                 )
@@ -796,6 +797,7 @@ class Dalston:
             name=m.get("name"),
             engine_id=m.get("engine_id"),
             loaded_model_id=m.get("loaded_model_id"),
+            aliases=list(m.get("aliases") or []),
             source=m.get("source"),
             size_gb=m.get("size_gb"),
         )
@@ -1690,6 +1692,7 @@ class AsyncDalston:
                     name=m.get("name"),
                     engine_id=m.get("engine_id"),
                     loaded_model_id=m.get("loaded_model_id"),
+                    aliases=list(m.get("aliases") or []),
                     source=m.get("source"),
                     size_gb=m.get("size_gb"),
                 )
@@ -1745,6 +1748,7 @@ class AsyncDalston:
             name=m.get("name"),
             engine_id=m.get("engine_id"),
             loaded_model_id=m.get("loaded_model_id"),
+            aliases=list(m.get("aliases") or []),
             source=m.get("source"),
             size_gb=m.get("size_gb"),
         )

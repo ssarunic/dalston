@@ -1,0 +1,41 @@
+# Model catalog entry for faster-whisper large-v3-turbo
+
+schema_version: "1.1"
+id: mobiuslabsgmbh/faster-whisper-large-v3-turbo
+aliases:
+  - whisper-turbo
+  - whisper-large-v3-turbo
+  - balanced
+engine_id: faster-whisper
+loaded_model_id: "large-v3-turbo"  # String passed to WhisperModel()
+
+name: Faster Whisper Large V3 Turbo
+# The CTranslate2 conversion faster-whisper itself maps "large-v3-turbo" and
+# "turbo" to (faster_whisper/utils.py).
+source: mobiuslabsgmbh/faster-whisper-large-v3-turbo
+size_gb: 1.6
+stage: transcribe
+
+description: |
+  OpenAI Whisper large-v3-turbo via faster-whisper (CTranslate2).
+  large-v3 with the decoder cut from 32 layers to 4: close to large-v3
+  accuracy for transcription at several times the speed. Multilingual.
+  Not trained for translation.
+
+languages: null  # null means multilingual (99 languages)
+
+capabilities:
+  word_timestamps: false  # Has timestamps but they're inaccurate; use alignment stage
+  punctuation: true
+  capitalization: true
+  native_streaming: false
+  max_audio_duration: 7200
+
+hardware:
+  min_vram_gb: 4
+  supports_cpu: true
+  min_ram_gb: 8
+
+performance:
+  rtf_gpu: null  # not measured
+  rtf_cpu: null

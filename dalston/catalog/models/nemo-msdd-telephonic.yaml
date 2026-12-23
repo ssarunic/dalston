@@ -1,5 +1,7 @@
 schema_version: "1.1"
 id: nvidia/diar-msdd-telephonic
+aliases:
+  - msdd-telephonic
 engine_id: nemo-msdd
 loaded_model_id: nvidia/diar-msdd-telephonic
 

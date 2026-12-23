@@ -10,6 +10,16 @@ First release you can install without cloning the repository.
 
 ### Added
 
+- Short model names. `--model whisper-turbo`, `--model parakeet-v3` and the
+  tiers `fast`, `balanced` and `accurate` work wherever a model id does: the
+  native batch and real-time APIs, the model routes and the CLI. Responses
+  report the canonical id, model listings include `aliases`, and a mistyped
+  name gets "did you mean" suggestions.
+- `dalston pull <name>` as a short form of `dalston models pull <name>`.
+- Whisper large-v3-turbo in the catalog as `whisper-turbo`.
+- The local server lists the model catalog (`dalston models list`,
+  `GET /v1/models`); it was empty before.
+
 - `pip install "dalston-cli[local]"` installs the `dalston` command together
   with a local server. `dalston transcribe file.wav` starts the server on first
   use and transcribes on CPU with faster-whisper. No Docker, database or API
@@ -24,7 +34,7 @@ First release you can install without cloning the repository.
 
 ### Changed
 
-- The default local model is `Systran/faster-whisper-base`.
+- The default local model is `whisper-base` (the `fast` tier).
 - `dalston transcribe --format json` writes valid JSON when piped.
 - The local server no longer needs to be started from a repository checkout:
   the model catalog, the faster-whisper engine and the database migrations are

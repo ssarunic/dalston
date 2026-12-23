@@ -128,6 +128,7 @@ def list_models(
         if as_json:
             output = {
                 "id": model.id,
+                "aliases": model.aliases,
                 "name": model.name,
                 "engine_id": model.engine_id,
                 "loaded_model_id": model.loaded_model_id,
@@ -207,6 +208,7 @@ def list_models(
                 "models": [
                     {
                         "id": m.id,
+                        "aliases": m.aliases,
                         "name": m.name,
                         "engine_id": m.engine_id,
                         "loaded_model_id": m.loaded_model_id,
@@ -263,7 +265,13 @@ def list_models(
                         else "[dim]-[/dim]"
                     )
 
-                    console.print(f"    {ts_icon} [bold]{model.id}[/bold]")
+                    # Short name first: it is what people type.
+                    if model.aliases:
+                        names = ", ".join(model.aliases)
+                        console.print(f"    {ts_icon} [bold]{names}[/bold]")
+                        console.print(f"      [dim]{model.id}[/dim]")
+                    else:
+                        console.print(f"    {ts_icon} [bold]{model.id}[/bold]")
                     console.print(f"      {lang_info} | {size_info}")
                 console.print()
 

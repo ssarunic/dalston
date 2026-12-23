@@ -3,6 +3,8 @@
 
 schema_version: "1.1"
 id: nvidia/parakeet-ctc-0.6b
+aliases:
+  - parakeet-ctc-0.6b
 engine_id: nemo
 loaded_model_id: "nvidia/parakeet-ctc-0.6b"  # HuggingFace ID passed to from_pretrained()
 

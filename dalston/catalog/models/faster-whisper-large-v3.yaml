@@ -3,6 +3,9 @@
 
 schema_version: "1.1"
 id: Systran/faster-whisper-large-v3
+aliases:
+  - whisper-large-v3
+  - accurate
 engine_id: faster-whisper
 loaded_model_id: "large-v3"  # String passed to WhisperModel()
 
