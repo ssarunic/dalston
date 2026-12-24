@@ -50,7 +50,9 @@ same. Either way, the instance is gone.
 
 ### A. Split mode — control plane is up, GPU worker died
 
-This is the easy case.
+This is the easy case. If the GPU autoscaler is provisioned (see
+[With the autoscaler](#with-the-autoscaler) below), you do nothing: the
+replacement launches on its own. Without it, relaunch by hand:
 
 ```bash
 dalston-aws status
@@ -99,6 +101,50 @@ Models will re-download on first request (no persistent EBS in this mode).
 
 ---
 
+## With the autoscaler
+
+In split mode the control plane can run a queue-based GPU autoscaler. It is
+off unless you provision it:
+
+```bash
+dalston-aws launch control-plane --autoscale   # at launch
+dalston-aws autoscale --provision              # on a running control plane
+```
+
+A systemd timer then runs one scaling tick every 60 seconds. Each tick
+compares the queued and in-flight tasks per engine with the workers that are
+live or booting, and launches or terminates spot GPU workers to match the
+policy in `/data/dalston/autoscale-policy.yaml` on the control plane.
+
+After a reclaim this means:
+
+1. The dead worker's registration expires and its in-flight tasks are
+   re-queued by the `StaleTaskScanner`.
+2. The re-queued tasks count as backlog, so the next tick launches a
+   replacement spot worker. It tries each instance type in the policy's
+   `gpu_type_preference` in turn.
+3. When the queue is empty for `scale_down_after_s`, the worker is
+   terminated again. With `min_instances: 0` an idle fleet costs nothing.
+
+Limits worth knowing:
+
+- **A replacement needs backlog.** With `min_instances: 0` a reclaimed idle
+  worker is not replaced until work arrives, and that work waits for the
+  boot.
+- **No spot capacity means no replacement.** The Infrastructure page of the
+  console shows the shape as blocked. The policy has an opt-in
+  `fallback_to_on_demand` that launches one on-demand worker after five
+  ticks without spot capacity; it is off by default because on-demand costs
+  roughly three times as much.
+- **Repeated boot failures back off.** From the second consecutive worker
+  that never registers, launches for that shape are delayed, doubling up to
+  six hours, until a worker boots or you run
+  `dalston-aws autoscale --reset-boot-failures`.
+- **Single-engine mode has no autoscaler.** `dalston-aws engine up` workers
+  are always relaunched by hand.
+
+---
+
 ## What is **not** automatic (yet)
 
 Be honest about the limits:
@@ -106,12 +152,16 @@ Be honest about the limits:
 - **No graceful drain on the 2-minute warning.** Dalston does not currently
   watch for `instance-action: terminate` IMDSv2 events and gracefully bail
   out of in-flight jobs. A reclaim will kill whatever was processing.
-- **No auto re-launch.** AWS won't replace the spot instance for you. You
-  re-run `dalston-aws engine up` or `dalston-aws launch gpu`.
-- **No spot fleet / capacity rebalancing.** One instance, one launch.
+- **No re-launch without the autoscaler.** AWS won't replace the spot
+  instance for you. Unless the autoscaler is provisioned, you re-run
+  `dalston-aws launch gpu`, and in single-engine mode always
+  `dalston-aws engine up`.
+- **No spot fleet / capacity rebalancing.** Each launch is one instance
+  request; the autoscaler falls back across instance types, not across a
+  fleet.
 
-These are roadmap items. If you need real-time SLA guarantees that survive a
-reclaim, run the GPU worker on `--on-demand`.
+If you need real-time SLA guarantees that survive a reclaim, run the GPU
+worker on `--on-demand`.
 
 ---
 

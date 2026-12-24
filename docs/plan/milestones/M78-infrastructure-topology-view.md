@@ -6,7 +6,7 @@
 | **Duration**       | 3–5 days                                                                             |
 | **Dependencies**   | M64 (unified engine registry — complete), M69 (registry migration — complete)        |
 | **Deliverable**    | `hostname`, `node_id`, `deploy_env` fields in `EngineRecord`; `/api/console/nodes` endpoint; Infrastructure page in web console showing node cards grouped by host |
-| **Status**         | Not Started                                                                          |
+| **Status**         | Completed                                                                            |
 
 ## User Story
 

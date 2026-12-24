@@ -6,7 +6,7 @@
 | **Duration**       | 4–6 days                                                     |
 | **Dependencies**   | M86 (Shared VAD Chunking)                                    |
 | **Deliverable**    | NeMo language/confidence honesty, original-media metadata in per-channel responses, engine-warning propagation, word-timestamp root-cause fix, speech-coverage warnings, repro test fixture |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

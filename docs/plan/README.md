@@ -16,9 +16,9 @@ Within each slice, we follow a **skeleton → stub → capability** pattern:
 
 | Status | Milestones |
 | --- | --- |
-| Completed | 63 |
-| In Progress | 13 |
-| Not Started | 35 |
+| Completed | 94 |
+| In Progress | 8 |
+| Not Started | 9 |
 | Rolled Back | 1 |
 
 Each milestone file is the source of truth for its own status, which is one of
@@ -37,7 +37,7 @@ status, and `make docs-check` fails if a table and a file disagree.
 | [M3](milestones/M03-word-timestamps.md) | Word Timestamps | WhisperX alignment for word-level timing | 2-3 | Completed |
 | [M4](milestones/M04-speaker-diarization.md) | Speaker Diarization | Identify speakers with pyannote | 3-4 | Completed |
 | [M5](milestones/M05-export-webhooks.md) | Export & Webhooks | SRT/VTT export, async notifications | 2 | Completed |
-| [M6](milestones/M06-realtime-mvp.md) | Real-Time MVP | Stream audio → live transcripts | 5-6 | In Progress |
+| [M6](milestones/M06-realtime-mvp.md) | Real-Time MVP | Stream audio → live transcripts | 5-6 | Completed |
 | [M7](milestones/M07-hybrid-mode.md) | Hybrid Mode | Real-time + batch enhancement | 2-3 | Completed |
 | [M8](milestones/M08-elevenlabs-compat.md) | ElevenLabs Compat | Drop-in API replacement | 2-3 | Completed |
 | [M9](milestones/M09-enrichment.md) | Enrichment | Emotions, events, LLM cleanup | 4-5 | Not Started |
@@ -56,16 +56,16 @@ status, and `make docs-check` fails if a table and a file disagree.
 
 | # | Milestone | Goal | Days | Status |
 |---|-----------|------|------|--------|
-| [M16](milestones/M16-aws-deployment.md) | AWS Deployment | Single EC2 + Tailscale + S3 via dalston-aws CLI | 2-3 | In Progress |
+| [M16](milestones/M16-aws-deployment.md) | AWS Deployment | Single EC2 + Tailscale + S3 via dalston-aws CLI | 2-3 | Completed |
 
 ## Console Feature Milestones
 
 | # | Milestone | Goal | Days | Status |
 |---|-----------|------|------|--------|
 | [M17](milestones/M17-api-key-management.md) | API Key Management | Web UI for creating/revoking API keys | 2-3 | Completed |
-| [M27](milestones/M27-console-ux-improvements.md) | Console UX Improvements | Slide-over panels, audio player, search, responsive design | 8-10 | Not Started |
+| [M27](milestones/M27-console-ux-improvements.md) | Console UX Improvements | Slide-over panels, audio player, search, responsive design | 8-10 | In Progress |
 | [M35](milestones/M35-settings-page.md) | Settings Page | Admin console for viewing/editing system config without redeploying | 4-5 | Completed |
-| [M78](milestones/M78-infrastructure-topology-view.md) | Infrastructure Topology View | Node cards showing engine co-location, GPU usage, instance counts, and local vs AWS environment | 3-5 | Not Started |
+| [M78](milestones/M78-infrastructure-topology-view.md) | Infrastructure Topology View | Node cards showing engine co-location, GPU usage, instance counts, and local vs AWS environment | 3-5 | Completed |
 
 ## Observability Milestones
 
@@ -92,7 +92,7 @@ status, and `make docs-check` fails if a table and a file disagree.
 
 | # | Milestone | Goal | Days | Status |
 |---|-----------|------|------|--------|
-| [M24](milestones/M24-realtime-session-persistence.md) | Realtime Session Persistence | Session DB, audio/transcript S3 storage, console visibility | 3-4 | In Progress |
+| [M24](milestones/M24-realtime-session-persistence.md) | Realtime Session Persistence | Session DB, audio/transcript S3 storage, console visibility | 3-4 | Completed |
 | [M53](milestones/M53-realtime-latency-budget-clean-cut.md) | Realtime Latency Budget and Explicit Backpressure (Clean-Cut) | Enforce explicit lag budget with `processing_lag` warning and lag-exceeded close semantics | 3-5 | Completed |
 
 ## Data Management Milestones
@@ -118,10 +118,10 @@ status, and `make docs-check` fails if a table and a file disagree.
 | [M32](milestones/M32-engine-variant-structure.md) | Engine Variant Structure | Model sizes as separate deployable engines | 1.5-2 | Completed |
 | [M47](milestones/M47-sql-layer-separation.md) | SQL Layer Separation | Move SQL out of handlers into services and establish service-level data access boundaries | 1-2 | Completed |
 | [M51](milestones/M51-engine-runtime-context-refactor.md) | Engine Runtime Context Refactor | Stateless URI-free engine contract with runner-side artifact materialization | 12-16 | Completed |
-| [M52](milestones/M52-engine-sdk-local-runner-dx-clean-cut.md) | Engine SDK Local Runner DX (Clean-Cut) | File-based local runner command and no-compat cleanup before remaining stage refactors | 5-7 | Not Started |
+| [M52](milestones/M52-engine-sdk-local-runner-dx-clean-cut.md) | Engine SDK Local Runner DX (Clean-Cut) | File-based local runner command and no-compat cleanup before remaining stage refactors | 5-7 | Completed |
 | [M54](milestones/M54-event-dlq-poison-pill-isolation-clean-cut.md) | Event DLQ and Poison-Pill Isolation (Clean-Cut) | Delivery-count retry ceiling + DLQ quarantine for durable orchestrator events; remove infinite replay legacy behavior | 3-5 | Completed |
 | [M104](milestones/M104-fluidaudio-mac-worker.md) | FluidAudio Mac Worker | Mac on the tailnet as a batch worker; Core ML Parakeet + pyannote via Swift sidecar, Riva-style adapters | 5-7 | In Progress |
-| [M105](milestones/M105-external-engine-first-routing.md) | External-Engine-First Routing | Auto-routed tasks go to a live external engine while its queue is under capacity; overflow lands on GPU streams so M91 scales as usual | 1-2 | In Progress |
+| [M105](milestones/M105-external-engine-first-routing.md) | External-Engine-First Routing | Auto-routed tasks go to a live external engine while its queue is under capacity; overflow lands on GPU streams so M91 scales as usual | 1-2 | Completed |
 | [M106](milestones/M106-truthful-first-run.md) | Truthful First Run | Fix the CLI default model, add a first-run smoke job on Linux and macOS, remove dead code, rewrite the README around the local-server use case | 3-4 | Completed |
 | [M107](milestones/M107-release-pipeline-v0-2.md) | Release Pipeline and v0.2 | Package the lite engine and catalog in the wheel, publish to PyPI and GHCR from a tag, gate releases on the smoke test | 5-7 | In Progress |
 | [M108](milestones/M108-short-model-names.md) | Short Model Names | `aliases` in model YAML, one resolver for REST, WebSocket and CLI, tier names `fast`/`balanced`/`accurate`, Whisper large-v3-turbo | 4-5 | Completed |
@@ -133,11 +133,11 @@ status, and `make docs-check` fails if a table and a file disagree.
 | # | Milestone | Goal | Days | Status |
 |---|-----------|------|------|--------|
 | [M36](milestones/M36-runtime-model-management.md) | Runtime Model Management | Engines load any model at runtime; two-catalog architecture | 4-5 | Completed |
-| [M39](milestones/M39-model-cache-ttl.md) | Model Cache & TTL | Unified model cache with TTL-based eviction | 2-3 | Not Started |
+| [M39](milestones/M39-model-cache-ttl.md) | Model Cache & TTL | Unified model cache with TTL-based eviction | 2-3 | Completed |
 | [M40](milestones/M40-model-registry.md) | Model Registry & HF Integration | PostgreSQL model registry, HF auto-routing, download workflow | 3-4 | Completed |
-| [M41](milestones/M41-new-engine-types.md) | New Engine Types | Parakeet ONNX, HF-ASR, vLLM-ASR engine containers | 5-7 | Not Started |
+| [M41](milestones/M41-new-engine-types.md) | New Engine Types | Parakeet ONNX, HF-ASR, vLLM-ASR engine containers | 5-7 | Completed |
 | [M42](milestones/M42-console-model-management.md) | Console Model Management | Web UI for model registry, download, and selection | 5-7 | Completed |
-| [M46](milestones/M46-model-registry-as-source-of-truth.md) | Model Registry as Source of Truth | DB as single source, auto-seeding, user enrichment API | 3-4 | Not Started |
+| [M46](milestones/M46-model-registry-as-source-of-truth.md) | Model Registry as Source of Truth | DB as single source, auto-seeding, user enrichment API | 3-4 | Completed |
 | [M55](milestones/M55-non-transcribe-runtime-model-management-clean-cut.md) | Non-Transcribe Runtime Model Management (Clean-Cut) | Runtime model selection and registry lifecycle for diarize, align, and PII stages | 8-12 | Completed |
 
 ---
@@ -152,61 +152,61 @@ Milestones not listed in a category table above.
 | [M33](milestones/M33-reliable-task-queues.md) | Reliable Task Queues | Completed |
 | [M34](milestones/M34-audio-player-transcript-sync.md) | Audio Player with Transcript Sync | Completed |
 | [M37](milestones/M37-capacity-management.md) | Capacity Management | Completed |
-| [M43](milestones/M43-realtime-engine-unification.md) | Real-Time Engine Unification | In Progress |
+| [M43](milestones/M43-realtime-engine-unification.md) | Real-Time Engine Unification | Completed |
 | [M44](milestones/M44-nemo-runtime-unification.md) | NeMo Runtime Unification | Completed |
-| [M45](milestones/M45-security-hardening.md) | Security Hardening | Not Started |
-| [M48](milestones/M48-realtime-routing-registry-alignment.md) | Real-time Routing Registry Alignment | Not Started |
+| [M45](milestones/M45-security-hardening.md) | Security Hardening | Completed |
+| [M48](milestones/M48-realtime-routing-registry-alignment.md) | Real-time Routing Registry Alignment | Completed |
 | [M49](milestones/M49-adr012-terminology-unification.md) | ADR-012 Terminology Unification | Completed |
 | [M56](milestones/M56-lite-mode-infra-backends-clean-cut.md) | Lite Mode Infra Backends (DB/Queue/Storage, Clean-Cut) | Completed |
-| [M57.0](milestones/M57-0-dialect-neutral-schema-normalization.md) | Dialect-Neutral Schema Normalization | Not Started |
-| [M57.1](milestones/M57-1-lite-sqlite-migration-track-clean-cut.md) | Unified Alembic Startup for Lite Mode (Clean-Cut) | Not Started |
+| [M57.0](milestones/M57-0-dialect-neutral-schema-normalization.md) | Dialect-Neutral Schema Normalization | In Progress |
+| [M57.1](milestones/M57-1-lite-sqlite-migration-track-clean-cut.md) | Unified Alembic Startup for Lite Mode (Clean-Cut) | Completed |
 | [M57](milestones/M57-ghost-server-zero-config-cli-bootstrap.md) | Ghost Server + Zero-Config CLI Bootstrap (Clean-Cut) | Completed |
 | [M58](milestones/M58-lite-pipeline-expansion-capability-parity.md) | Lite Pipeline Expansion and Capability Parity (Clean-Cut) | Completed |
 | [M59](milestones/M59-runtime-isolation-profiles-clean-cut.md) | Runtime Isolation Profiles (In-Proc / Venv / Container, Clean-Cut) | Completed |
-| [M60](milestones/M60-one-line-distribution-packaging-clean-cut.md) | One-Line Distribution and Packaging (Clean-Cut) | Not Started |
-| [M61](milestones/M61-openai-api-parity.md) | OpenAI Speech-to-Text API Parity | Not Started |
-| [M62](milestones/M62-elevenlabs-api-parity.md) | ElevenLabs Speech-to-Text API Parity | Not Started |
-| [M63](milestones/M63-engine-unification-incremental.md) | Engine Unification (Incremental, Test-Gated) | In Progress |
+| [M60](milestones/M60-one-line-distribution-packaging-clean-cut.md) | One-Line Distribution and Packaging (Clean-Cut) | In Progress |
+| [M61](milestones/M61-openai-api-parity.md) | OpenAI Speech-to-Text API Parity | Completed |
+| [M62](milestones/M62-elevenlabs-api-parity.md) | ElevenLabs Speech-to-Text API Parity | Completed |
+| [M63](milestones/M63-engine-unification-incremental.md) | Engine Unification (Incremental, Test-Gated) | Completed |
 | [M64](milestones/M64-registry-unification-incremental.md) | Registry Unification (Incremental, Compat-Mode) | Completed |
 | [M65](milestones/M65-realtime-proxy-core-incremental.md) | Gateway Realtime Proxy Core (Incremental Extraction) | Completed |
 | [M66](milestones/M66-session-router-consolidation-incremental.md) | Session Router Consolidation (Behavioral Parity First) | Completed |
 | [M67](milestones/M67-pii-post-processing-incremental.md) | PII Post-Processing Migration (Feature-Flagged Parity) | Completed |
 | [M68](milestones/M68-linear-pipeline-merge-elimination-incremental.md) | Linear Core Pipeline + Merge Elimination (Last Core Refactor) | Completed |
 | [M69](milestones/M69-legacy-registry-removal.md) | Legacy Registry Removal | Completed |
-| [M70](milestones/M70-riva-streaming-rpc-upgrade.md) | Riva NIM Engine Integration | Not Started |
-| [M71](milestones/M71-parakeet-rnnt-cache-aware-streaming.md) | Parakeet RNNT/TDT Cache-Aware Streaming Inference | Not Started |
+| [M70](milestones/M70-riva-streaming-rpc-upgrade.md) | Riva NIM Engine Integration | In Progress |
+| [M71](milestones/M71-parakeet-rnnt-cache-aware-streaming.md) | Parakeet RNNT/TDT Cache-Aware Streaming Inference | Completed |
 | [M72](milestones/M72-inference-server-sidecar.md) | Inference Server Sidecar Pattern | Not Started |
-| [M72](milestones/m72-nemotron-full-streaming.md) | Nemotron Full Streaming | Not Started |
+| [M72](milestones/m72-nemotron-full-streaming.md) | Nemotron Full Streaming | Completed |
 | [M73](milestones/M73-unified-transcriber-input-runtime-naming.md) | Unified Transcriber Input + Runtime-Based Engine Naming | Completed |
 | [M74](milestones/M74-hf-model-size-download-progress-events.md) | HF Model Size + Download Progress Events | In Progress |
 | [M75](milestones/M75-nemo-sortformer-diarizer.md) | NeMo Sortformer Diarizer Engine | Completed |
 | [M76](milestones/M76-engine-telemetry-depth.md) | Engine Telemetry Depth | Completed |
 | [M77](milestones/M77-presigned-url-engine-transport.md) | Presigned URL Engine Transport | Not Started |
 | [M79](milestones/M79-leaf-engine-http-api.md) | Leaf Engine HTTP API | Completed |
-| [M80](milestones/M80-engine-control-plane.md) | Engine Control Plane (Push-Based Unified Dispatch) | In Progress |
-| [M81](milestones/M81-audio-preparation-sdk-utility.md) | Audio Preparation as SDK Utility | Not Started |
-| [M82](milestones/M82-multi-source-model-download.md) | Multi-Source Model Download | Not Started |
+| [M80](milestones/M80-engine-control-plane.md) | Engine Control Plane (Push-Based Unified Dispatch) | Not Started |
+| [M81](milestones/M81-audio-preparation-sdk-utility.md) | Audio Preparation as SDK Utility | Completed |
+| [M82](milestones/M82-multi-source-model-download.md) | Multi-Source Model Download | Completed |
 | [M83](milestones/M83-disk-cache-eviction.md) | Disk Cache Eviction | Completed |
-| [M84](milestones/M84-vram-budget-diarize-chunking.md) | VRAM Budget Management & Diarization Chunking | Not Started |
+| [M84](milestones/M84-vram-budget-diarize-chunking.md) | VRAM Budget Management & Diarization Chunking | Completed |
 | [M85](milestones/M85-word-level-speaker-merge.md) | Word-Level Speaker Attribution in Merge | Not Started |
-| [M86](milestones/M86-shared-vad-chunking.md) | Shared VAD Chunking in BaseBatchTranscribeEngine | In Progress |
-| [M87](milestones/M87-queue-board.md) | Queue Board — Cross-Job Pipeline Visualization | Not Started |
+| [M86](milestones/M86-shared-vad-chunking.md) | Shared VAD Chunking in BaseBatchTranscribeEngine | Completed |
+| [M87](milestones/M87-queue-board.md) | Queue Board — Cross-Job Pipeline Visualization | Completed |
 | [M88](milestones/M88-naked-engine-sdk-compat.md) | Naked Engine SDK Compat + Single-Engine AWS Deploy | Completed |
-| [M89](milestones/M89-gpu-aware-vram-budgets.md) | GPU-Aware VRAM Budgets and Throughput-Driven Preset Tuning | Not Started |
+| [M89](milestones/M89-gpu-aware-vram-budgets.md) | GPU-Aware VRAM Budgets and Throughput-Driven Preset Tuning | Completed |
 | [M90](milestones/M90-diarize-mixed-precision.md) | Mixed-Precision Diarization (fp16 / bf16) | Rolled Back |
-| [M91](milestones/M91-queue-based-gpu-autoscaling.md) | Queue-Based GPU Autoscaling (Scale-to-Zero Spot Workers) | In Progress |
-| [M92](milestones/M92-truthful-transcription-output.md) | Truthful Transcription Output (Per-Channel + NeMo Fixes) | Not Started |
-| [M93](milestones/M93-aws-security-hardening.md) | AWS Security Hardening | Not Started |
+| [M91](milestones/M91-queue-based-gpu-autoscaling.md) | Queue-Based GPU Autoscaling (Scale-to-Zero Spot Workers) | Completed |
+| [M92](milestones/M92-truthful-transcription-output.md) | Truthful Transcription Output (Per-Channel + NeMo Fixes) | Completed |
+| [M93](milestones/M93-aws-security-hardening.md) | AWS Security Hardening | In Progress |
 | [M94](milestones/M94-postgres-backups.md) | Automated Postgres Backups | Completed |
-| [M95](milestones/M95-autoscaler-console-visibility.md) | Autoscaler Console Visibility & Knobs | Not Started |
+| [M95](milestones/M95-autoscaler-console-visibility.md) | Autoscaler Console Visibility & Knobs | Completed |
 | [M96](milestones/M96-canary-qwen-salm-engine.md) | Canary-Qwen 2.5B SALM Engine | Not Started |
 | [M97](milestones/M97-voxtral-realtime-2602.md) | Voxtral Mini 4B Realtime 2602 | Not Started |
 | [M98](milestones/M98-cohere-transcribe-engine.md) | Cohere Transcribe 2B Support | Not Started |
 | [M99](milestones/M99-qwen3-asr-engines.md) | Qwen3-ASR Transcription + Forced-Aligner Engine | Not Started |
-| [M100](milestones/M100-vad-backend-agnostic-loader.md) | Backend-Agnostic Silero VAD Loader | Not Started |
-| [M101](milestones/M101-registry-heartbeat-static-fields.md) | Heartbeats Must Preserve Static Registry Fields | Not Started |
-| [M102](milestones/M102-realtime-auto-select-routing.md) | Realtime Auto-Select Must Route to an Engine That Can Serve | Not Started |
-| [M103](milestones/M103-autoscaler-boot-circuit-breaker.md) | Autoscaler Boot Circuit Breaker | In Progress |
+| [M100](milestones/M100-vad-backend-agnostic-loader.md) | Backend-Agnostic Silero VAD Loader | Completed |
+| [M101](milestones/M101-registry-heartbeat-static-fields.md) | Heartbeats Must Preserve Static Registry Fields | Completed |
+| [M102](milestones/M102-realtime-auto-select-routing.md) | Realtime Auto-Select Must Route to an Engine That Can Serve | Completed |
+| [M103](milestones/M103-autoscaler-boot-circuit-breaker.md) | Autoscaler Boot Circuit Breaker | Completed |
 
 ---
 

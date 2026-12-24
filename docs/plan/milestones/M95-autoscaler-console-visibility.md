@@ -6,7 +6,7 @@
 | **Duration** | 4–6 days |
 | **Dependencies** | M91 (Queue-based GPU autoscaling), M78 (Infrastructure topology view), M35 (Settings page) |
 | **Deliverable** | Per-tick decision snapshot in Redis, `autoscaler` block in `/api/console/nodes`, autoscaler strip on the Infra page, `autoscale` settings namespace with nullable Redis-mirrored overrides, opt-in on-demand fallback |
-| **Status** | Not Started |
+| **Status** | Completed |
 
 ## User Story
 

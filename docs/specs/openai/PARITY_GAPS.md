@@ -3,6 +3,13 @@
 > **Internal engineering analysis.** This file tracks gaps and proposed work;
 > it is not a current API reference or a promise of implemented behavior. See
 > [OpenAI-compatible API](./API.md) for the supported surface.
+>
+> **Update, 2026-12-24:** the companion milestone M61 is Completed. Phases 0
+> to 3 are implemented, so most gaps described below as current are closed.
+> Still open: the Phase 4 items (SSE `stream=true`, `known_speaker_references`,
+> realtime noise reduction) and token-based usage for the gpt-4o models. The
+> analysis below is kept as written on 2026-03-08; individual gaps were not
+> re-verified one by one.
 
 **Date**: 2026-03-08
 **Scope**: `POST /v1/audio/transcriptions`, `POST /v1/audio/translations`, `POST /v1/realtime/transcription_sessions`, `WS /v1/realtime`

@@ -6,7 +6,7 @@
 | **Duration** | 5-7 days |
 | **Dependencies** | M39 (Model Cache & TTL), M40 (Model Registry) |
 | **Deliverable** | Three new engine containers: parakeet-onnx, hf-asr, vllm-asr |
-| **Status** | Not Started |
+| **Status** | Completed |
 
 ## Overview
 

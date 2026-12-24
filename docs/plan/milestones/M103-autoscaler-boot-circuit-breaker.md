@@ -6,7 +6,7 @@
 | **Duration**       | 1 day                                                        |
 | **Dependencies**   | M91 (queue-based autoscaling), M95 (autoscaler console visibility) |
 | **Deliverable**    | Per-shape boot-failure streak in Redis, exponential launch backoff in `decide()`, `boot_failure` blocked kind on the console strip, `--reset-boot-failures`, reaper drops the shadow card |
-| **Status**         | In Progress                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 
