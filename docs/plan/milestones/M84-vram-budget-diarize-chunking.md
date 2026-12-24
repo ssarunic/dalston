@@ -6,7 +6,9 @@
 | **Duration**       | 8–12 days                                                    |
 | **Dependencies**   | M37 (Capacity Management), M76 (Engine Telemetry Depth)      |
 | **Deliverable**    | Calibration script, VRAM profiles, runtime budget calculator, diarization chunking, engine startup integration |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
+
+**Status note:** Code complete (84.1 to 84.4 plus the OOM guard). Only the pyannote T4 calibration profile ships; budgets now come from the M89 presets.
 
 ## User Story
 

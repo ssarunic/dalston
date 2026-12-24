@@ -8,6 +8,8 @@
 | **Deliverable**    | Word-level speaker merge, sentence-mode smoothing, interval tree lookup, `split_on_speaker_change` implementation |
 | **Status**         | Not Started                                                  |
 
+**Status note:** Largely superseded: word-level speaker splitting already lives in `dalston/common/transcript.py`. `SpeakerIndex`, mode smoothing and the `split_on_speaker_change` wiring were never built, and the merge engine this spec targets was removed.
+
 ## User Story
 
 > *"As a user transcribing a multi-speaker conversation, I want each word attributed to the correct speaker — even when a speaker change happens mid-sentence — so that the transcript accurately reflects who said what."*

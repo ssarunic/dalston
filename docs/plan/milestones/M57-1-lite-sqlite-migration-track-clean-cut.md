@@ -6,7 +6,9 @@
 | **Duration** | 3-5 days |
 | **Dependencies** | M57.0 (dialect-neutral schema normalization), M57 (zero-config bootstrap) |
 | **Deliverable** | Startup migration gate for `DALSTON_MODE=lite` using the shared Alembic revision chain, removal of `_init_lite_schema()`, legacy DB upgrade path, CI drift coverage, and closure of M57 carry-forward issues (#2, #3, #6, #7, #10, #12) |
-| **Status** | Not Started |
+| **Status** | Completed |
+
+**Status note:** The legacy-database bridge was replaced by a squash and re-stamp in `dalston/db/migrate.py`. The legacy `.db` fixtures and the upgrade-path integration test were never added.
 
 ## Relationship to M57.0
 

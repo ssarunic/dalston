@@ -6,7 +6,9 @@
 | **Duration** | 5-6 days |
 | **Dependencies** | M2 complete (can start parallel with M3-M5) |
 | **Deliverable** | WebSocket streaming transcription |
-| **Status** | In Progress |
+| **Status** | Completed |
+
+**Status note:** The session router now lives in `dalston/orchestrator/session_*.py` (M66) and the whisper-streaming engine was replaced by the unified engines (M63).
 
 ## User Story
 

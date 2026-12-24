@@ -6,7 +6,7 @@
 | **Duration** | 0.5 days |
 | **Dependencies** | M46 (Model Registry as Source of Truth) |
 | **Deliverable** | Session router filters workers by valid engine_ids from registry |
-| **Status** | Not Started |
+| **Status** | Completed |
 
 ## Problem Statement
 

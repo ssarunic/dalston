@@ -6,7 +6,9 @@
 | **Duration**  | 5 weeks (phased rollout)                                                                  |
 | **Dependencies** | M11 (API Authentication), M17 (API Key Management)                                     |
 | **Deliverable** | SecurityManager, Principal abstraction, ownership tracking, deny-by-default tests       |
-| **Status**    | Not Started                                                                               |
+| **Status**    | Completed                                                                                 |
+
+**Status note:** Permission denials are logged through structlog only: `AuditService.log_permission_denied` has no production caller.
 
 ## User Story
 

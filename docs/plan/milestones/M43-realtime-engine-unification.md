@@ -6,9 +6,9 @@
 | **Duration** | 3-5 days |
 | **Dependencies** | M36 (Runtime Model Management), M40 (Model Registry) |
 | **Deliverable** | Dynamic model loading for RT engines, consolidated Docker images (one per engine ID) |
-| **Status** | In Progress                       |
+| **Status** | Completed |
 
-**Status note:** In Progress (Phase 2/2b Complete)
+**Status note:** Phases 1 to 3 are in code. Not wired: the model-load histogram has no caller, and allocations carry no warm/cold field.
 
 > Note (2026-03-11): Base `docker-compose.yml` no longer declares
 > `stt-rt-faster-whisper`. Default deployments use `stt-transcribe-faster-whisper*`.
