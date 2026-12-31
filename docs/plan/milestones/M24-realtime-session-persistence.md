@@ -6,7 +6,9 @@
 | **Duration** | 3-4 days |
 | **Dependencies** | M6 in progress |
 | **Deliverable** | Sessions stored in DB, audio/transcript saved to S3, console visibility |
-| **Status** | In Progress     |
+| **Status** | Completed |
+
+**Status note:** Resume linking (`resume_session_id` to `previous_session_id`) is wired. Not built: `resumed_from` is never set in `session.begin`, and linked sessions are not merged.
 
 ## User Story
 

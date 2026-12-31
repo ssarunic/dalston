@@ -6,7 +6,9 @@
 | **Duration** | 5-8 days |
 | **Dependencies** | M47 (SQL layer separation — complete) |
 | **Deliverable** | Dialect-neutral ORM models, junction tables replacing ARRAY columns, normalized replacements for avoidable JSONB, portable query rewrites, single Alembic migration chain proven against both dialects, and Postgres migration to match |
-| **Status** | Not Started |
+| **Status** | In Progress |
+
+**Status note:** Done: portable types, junction tables, dialect helpers, one Alembic chain for both dialects. Remaining: `jobs.parameters` is still the read path (the `param_*` columns are write-only), and there is no dedicated SQLite migration CI job.
 
 ## Motivation
 

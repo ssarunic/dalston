@@ -6,7 +6,7 @@
 | **Duration** | Phase 0: 1 week; Phase 1: 2 weeks; Phase 2: 4 weeks; Phase 3: 4 weeks |
 | **Dependencies** | M08 (ElevenLabs compat base), M45 (security hardening), M48 (realtime routing) |
 | **Deliverable** | A pinned `elevenlabs-python` contract suite plus docs/traces prove Dalston interoperates with the supported ElevenLabs STT surface, with exact request validation, exact response shapes, correct realtime behavior, and browser-safe auth that matches the published contract |
-| **Status** | Not Started |
+| **Status** | Completed |
 | **Gap Reference** | [`docs/specs/elevenlabs/PARITY_GAPS.md`](../../specs/elevenlabs/PARITY_GAPS.md) |
 
 ## User Story

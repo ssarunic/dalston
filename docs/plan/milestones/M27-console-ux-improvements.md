@@ -6,7 +6,9 @@
 | **Duration** | 8-10 days |
 | **Dependencies** | M10 (Web Console), M24 (Realtime Session Persistence) |
 | **Deliverable** | Slide-over panels, audio player with transcript sync, search/filters, mobile-responsive UI |
-| **Status** | Not Started |
+| **Status** | In Progress |
+
+**Status note:** Done: clickable rows, audio player with transcript sync, virtualized transcript, mobile layouts, realtime export. Not built: slide-over panel, search and date filters, minimap, unified activity feed.
 
 ## User Story
 

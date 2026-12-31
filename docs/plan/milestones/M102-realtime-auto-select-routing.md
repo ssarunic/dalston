@@ -6,7 +6,7 @@
 | **Duration**       | 1 day                                                        |
 | **Dependencies**   | M43 (Dynamic Model Loading), M101 (Registry Heartbeat Fields) |
 | **Deliverable**    | Corrected auto-select in `_realtime_common.py`, honest error when nothing can serve, `native_streaming` fixed for NeMo TDT/RNNT models, tests |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

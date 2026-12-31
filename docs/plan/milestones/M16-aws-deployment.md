@@ -6,7 +6,9 @@
 | **Duration** | 2-3 days |
 | **Dependencies** | Core services working locally (M1-M5) |
 | **Deliverable** | Single EC2 running all services, private access via Tailscale, S3 for artifacts |
-| **Status** | In Progress |
+| **Status** | Completed |
+
+**Status note:** Delivered as the Python `infra/scripts/dalston-aws` CLI; Tailscale join is automated in cloud-init, and `up`/`down`/`status` replace the shell aliases.
 
 ## User Story
 

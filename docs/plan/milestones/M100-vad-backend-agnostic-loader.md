@@ -6,7 +6,7 @@
 | **Duration**       | 1–2 days                                                     |
 | **Dependencies**   | M86 (Shared VAD Chunking)                                    |
 | **Deliverable**    | `SileroTorchModel` wrapper, `load_silero_model()` two-tier loader in `engine_sdk/silero_vad.py`, `realtime_sdk/vad.py` switched to it, `onnxruntime` removed from `base-nemo`, unit tests |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

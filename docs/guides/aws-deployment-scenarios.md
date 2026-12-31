@@ -14,8 +14,10 @@ availability and pricing for your region.
 | Naked engine | `engine up PRESET` | One synchronous engine and local Redis, no gateway |
 
 Every full-stack template uses `setup` followed by `launch`. The repository
-does not currently implement Terraform, ECS, EKS, an ALB deployment, or a
-queue-driven EC2 autoscaler.
+does not currently implement Terraform, ECS, EKS, or an ALB deployment. Split
+mode has an optional queue-based GPU autoscaler
+(`dalston-aws launch control-plane --autoscale`); see
+[Spot interruptions and recovery](13-spot-interruptions-recovery.md#with-the-autoscaler).
 
 ## Scenario 1: CPU single host
 

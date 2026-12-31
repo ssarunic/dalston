@@ -6,9 +6,9 @@
 | **Duration**       | 5–8 days                                                     |
 | **Dependencies**   | M80 (Engine Control Plane), M64 (Registry Unification), M87 (Queue Board) |
 | **Deliverable**    | `dalston-aws autoscale` control loop (systemd timer on control plane), non-interactive spot launch with GPU-type fallback, tag-based stateless fleet discovery, GPU-worker dead-man switch, on-demand engine acceptance in `engine_selector`, stale-task watchdog, dry-run mode, phased ops runbook |
-| **Status**         | In Progress                                                  |
+| **Status**         | Completed                                                    |
 
-**Status note:** Implemented — pending live dry-run validation
+**Status note:** Code complete and merged. The live dry-run validation is not recorded in this repository.
 
 ## User Story
 

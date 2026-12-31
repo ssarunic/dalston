@@ -6,7 +6,9 @@
 | **Duration**       | 3–5 days                                                     |
 | **Dependencies**   | None (infra-only; no pipeline changes)                       |
 | **Deliverable**    | Hardened `dalston-aws` launcher, split IAM roles, tailnet Grants policy, Tailscale SSH, interface-restricted host ports, foundational GuardDuty |
-| **Status**         | Not Started                                                  |
+| **Status**         | In Progress                                                  |
+
+**Status note:** Done: loopback port bindings and SSM-held secrets (93.5), encrypted root volumes, a separate control-plane role, ephemeral tagged Tailscale nodes for GPU workers. Missing: IMDSv2 enforcement, a no-delete GPU role, Tailscale SSH with no port 22, GuardDuty, the release-upgrade timer.
 
 ## User Story
 

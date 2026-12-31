@@ -6,9 +6,9 @@
 | **Duration** | 2-3 weeks (incremental rollout) |
 | **Dependencies** | M36, M40, M43, M44 |
 | **Primary Deliverable** | Unified engine_id core + dual interfaces with QoS/admission control |
-| **Status** | In Progress                                      |
+| **Status** | Completed |
 
-**Status note:** In Progress (phase 1 complete, phase 2 complete)
+**Status note:** All phases complete. Paths in this spec are outdated: the shared cores live in `dalston/engine_sdk/inference/`, and `engines/stt-rt/` no longer exists.
 
 ## Outcomes
 

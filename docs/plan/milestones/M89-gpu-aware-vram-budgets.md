@@ -6,7 +6,9 @@
 | **Duration**       | 4–7 days                                                     |
 | **Dependencies**   | M84 (VRAM Budget Management) — uses its profile format and runtime budget reader |
 | **Deliverable**    | Per-GPU budget map in `dalston-aws` presets, throughput-sweep mode in `calibrate_vram.py`, `sync_vram_presets` CLI |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
+
+**Status note:** `vram_budget_by_gpu` is set on the `nemo` and `pyannote` presets only; the other presets use the fallback budget.
 
 ## User Story
 

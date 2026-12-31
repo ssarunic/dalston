@@ -6,7 +6,9 @@
 | **Duration** | 1–2 weeks |
 | **Dependencies** | M63 (ParakeetCore shared core) |
 | **Primary Deliverable** | RT parakeet engine with true frame-by-frame streaming for RNNT/TDT; CTC variants retain the existing VAD-segment path |
-| **Status** | Not Started |
+| **Status** | Completed |
+
+**Status note:** Offline RNNT/TDT models intentionally stay VAD-gated; per-chunk streaming applies only to cache-aware models (see the Nemotron M72 spec). The `rt_first_partial_latency_ms` metric was not added.
 
 ## Outcomes
 

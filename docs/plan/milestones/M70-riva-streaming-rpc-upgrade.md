@@ -6,7 +6,9 @@
 | **Duration** | 5–8 days |
 | **Dependencies** | M63 (engine unification), M64 (registry unification) |
 | **Primary Deliverable** | Two production-ready engines (`stt-transcribe-riva`, `stt-rt-riva`) using `streaming_recognize()` — batch streams audio in chunks with no timeout risk; RT emits native NIM partial results with low first-word latency |
-| **Status** | Not Started |
+| **Status** | In Progress |
+
+**Status note:** Done: Phase 1 and batch `streaming_recognize` (T7). Remaining: the realtime engine still uses `offline_recognize` with re-transcription (T8), and the large-file validation (T9) has not been run.
 
 ## Outcomes
 

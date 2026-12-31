@@ -5,6 +5,11 @@
 > the
 > [ElevenLabs compatibility guide](../../guides/41-realtime-elevenlabs-compatible.md)
 > and generated OpenAPI document for the supported surface.
+>
+> **Update, 2026-12-24:** the companion milestone M62 is Completed. Phases 0
+> to 3 are implemented, so the gaps described below as current should be read
+> as historical. The analysis is kept as written on 2026-03-08; individual
+> gaps were not re-verified one by one.
 
 **Date**: 2026-03-08
 **Scope**: `POST /v1/speech-to-text`, `GET /v1/speech-to-text/transcripts/{id}`, `DELETE /v1/speech-to-text/transcripts/{id}`, `WS /v1/speech-to-text/realtime`, `POST /v1/single-use-token/{token_type}`

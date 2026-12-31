@@ -6,7 +6,7 @@
 | **Duration**       | 1 day                                                        |
 | **Dependencies**   | M91 (Queue-Based GPU Autoscaling)                            |
 | **Deliverable**    | `UnifiedEngineRegistry.heartbeat()` writes the full static field set, `interfaces` added to both writers, regression tests for expiry-then-heartbeat |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 

@@ -6,7 +6,9 @@
 | **Duration** | 1 week |
 | **Dependencies** | M71 (RNNT/TDT VAD-accumulate streaming) |
 | **Primary Deliverable** | Nemotron sessions deliver partial tokens during speech with ~160ms chunk latency; offline Parakeet RNNT/TDT unchanged |
-| **Status** | Not Started |
+| **Status** | Completed |
+
+**Status note:** Implemented with `conformer_stream_step`, not `BatchedFrameASRRNNT`; `DALSTON_RNNT_BUFFER_SECS` is read but has no effect.
 
 ## Outcomes
 

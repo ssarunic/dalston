@@ -129,9 +129,11 @@ custom template:
 dalston-aws setup -t path/to/template.yaml
 ```
 
-The repository does not contain a Terraform, ECS, or autoscaling deployment.
-Those require separate infrastructure work; they are not modes of
-`dalston-aws`.
+The repository does not contain a Terraform or ECS deployment, or one built on
+AWS Auto Scaling groups. Those require separate infrastructure work; they are
+not modes of `dalston-aws`. The split template has its own optional queue-based
+GPU autoscaler (`--autoscale`); see
+[Spot interruptions and recovery](13-spot-interruptions-recovery.md#with-the-autoscaler).
 
 ## Recommended split deployment
 

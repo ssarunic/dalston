@@ -6,9 +6,9 @@
 | **Duration**       | 1–2 days                                                                                                              |
 | **Dependencies**   | M91 (Queue-Based GPU Autoscaling), M104 (FluidAudio Mac Worker)                                                       |
 | **Deliverable**    | One selector rule, one setting (`DALSTON_EXTERNAL_ENGINE_QUEUE_CAPACITY`), registry backlog helper, unit tests, docs  |
-| **Status**         | In Progress                                                                                                               |
+| **Status**         | Completed                                                                                                                 |
 
-**Status note:** Implemented — verified locally (capacity 2: overflow at the 3rd task, pinned job bypasses); AWS 21-job spot check pending
+**Status note:** Code complete and merged; verified locally (capacity 2: overflow at the 3rd task, pinned job bypasses). The AWS 21-job spot check has not been run.
 
 ## User Story
 

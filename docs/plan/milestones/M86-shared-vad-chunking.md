@@ -6,9 +6,9 @@
 | **Duration**       | 5-8 days                                                     |
 | **Dependencies**   | None (uses existing Silero VAD model)                        |
 | **Deliverable**    | SDK VAD utility, base integration, NeMo opt-in + followups   |
-| **Status**         | In Progress                                                  |
+| **Status**         | Completed                                                    |
 
-**Status note:** In progress; see steps 86.0-86.2, 86.5-86.7
+**Status note:** Implemented: 86.0 to 86.2 and 86.5 to 86.7. Deferred: 86.3 (vLLM-ASR opt-in) and 86.4 (combo engine migration).
 
 ## User Story
 

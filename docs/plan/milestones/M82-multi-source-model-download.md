@@ -6,7 +6,9 @@
 | **Duration**       | 3–5 days                                                     |
 | **Dependencies**   | M79 (Leaf Engine HTTP API), M39 (Model Cache TTL)            |
 | **Deliverable**    | `ModelStorage` abstraction with S3/HF/NGC backends; `DALSTON_MODEL_SOURCE` env var; short model name aliases removed from engine managers |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
+
+**Status note:** Leftover: `FasterWhisperInference` still carries `MODEL_ALIASES` and a short-name `SUPPORTED_MODELS` list.
 
 ## User Story
 
@@ -176,10 +178,12 @@ Replace direct `S3ModelStorage` construction in framework-specific managers with
 **Deliverables:**
 
 Each manager's `_load_model(model_id)` method currently does:
+
 1. Check if `S3ModelStorage` is configured → download from S3
 2. Else, try framework-native download (some managers have this, some don't)
 
 After this step:
+
 1. Call `self.storage.ensure_local(model_id)` — `MultiSourceModelStorage` handles the backend selection
 2. Load model from the returned local path
 
@@ -236,6 +240,7 @@ No behavioral change to the gateway's pull flow. The gateway still downloads fro
 No migration required. The default value of `DALSTON_MODEL_SOURCE` is `s3`, preserving current behavior. Operators opt in to `auto` or `hf` explicitly.
 
 **Breaking change:** Short model aliases (e.g., `base`, `large-v3`) are removed. Any existing `DALSTON_MODEL_PRELOAD` or job configs using short names must be updated to full repo IDs. This is acceptable because:
+
 - The model registry DB already stores `source` (full repo ID)
 - Short names were only used internally in engine managers
 - No public API contract depends on short names

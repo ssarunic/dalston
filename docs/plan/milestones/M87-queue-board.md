@@ -6,7 +6,7 @@
 | **Duration**       | 3–5 days                                                     |
 | **Dependencies**   | M33 (reliable task queues — complete), M78 (infrastructure topology — complete), M10 (web console — complete) |
 | **Deliverable**    | `/api/console/queue-board` endpoint; `QueueBoard` page at `/queue` with three layouts (Grid, Stage Board, Job Strips) rendered by a shared `PivotBoard` component |
-| **Status**         | Not Started                                                  |
+| **Status**         | Completed                                                    |
 
 ## User Story
 
